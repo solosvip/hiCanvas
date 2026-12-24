@@ -5,42 +5,44 @@ import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { selectNativeSuite } from './renderer-preview/native-suites.mjs'
 import { runNativeSuite } from './renderer-preview/native-suite-runner.mjs'
-import { quietPage } from './renderer-preview/frame-title-performance.mjs'
+import { quietPage } from './renderer-preview/frame-title-zoom.mjs'
 import { appeared, middle, undone } from './ui-preview/steps.mjs'
 
 // The priority and report contracts below come from the pre-refactor entry,
 // not from iterating the new registry and accepting whatever it contains.
 const priority = [
-  'shapeLinksOnly', 'embedsOnly', 'focusOnly', 'slidesOnly', 'framesOnly', 'imagesOnly', 'videosOnly', 'snappingOnly', 'notesOnly',
+  'shapeLinksOnly', 'embedsOnly', 'focusOnly', 'slidesOnly', 'framesOnly', 'imagesOnly', 'videosOnly', 'videoBoardOnly', 'snappingOnly', 'notesOnly',
   'connectionsOnly', 'textEditingOnly', 'textFormatOnly', 'typingOnly', 'commandOnly', 'themeOnly', 'detailsOnly', 'outlinesOnly', 'actionsOnly',
   'lasersOnly', 'erasersOnly', 'drawOnly', 'creationOnly', 'selectionSemanticsOnly', 'keyboardOnly', 'handlesOnly',
   'galleryOnly', 'contentSecurityOnly', 'cameraOnly'
 ]
+// Those without an address are made of stages, each of which opens a board of its own (#883).
 const contracts = [
-  ['resourceConflictsOnly', 'resource-conflicts', 'gallery=image-import&edgeScrolling=0&reduceMotion=1&resourceConflicts=1', [['resourceConflicts']]],
-  ['shapeLinksOnly', 'shape-links', 'gallery=shape-links&edgeScrolling=0', [['shapeLinks']]],
-  ['embedsOnly', 'embeds', 'gallery=embed-editing&edgeScrolling=0', [['embeds']]],
-  ['focusOnly', 'focus-keys', 'gallery=focus-keys&edgeScrolling=0', [['focus']], ['runtime', 'sourceHash']],
+  ['resourceConflictsOnly', 'resource-conflicts', null, [['resourceConflicts']]],
+  ['shapeLinksOnly', 'shape-links', null, [['shapeLinks']]],
+  ['embedsOnly', 'embeds', null, [['embeds']]],
+  ['focusOnly', 'focus-keys', null, [['focus']], ['runtime', 'sourceHash']],
   ['slidesOnly', 'slides', 'gallery=slides&edgeScrolling=0', [['slides', 'guards']], ['runtime', 'sourceHash']],
-  ['framesOnly', 'frames', 'gallery=frame-interaction&edgeScrolling=0', [['frames']]],
-  ['imagesOnly', 'image-import', 'gallery=image-import&edgeScrolling=0', [['images'], ['svg', 'svgSecurity'], ['mediaCleanup']]],
-  ['videosOnly', 'videos', 'gallery=videos&edgeScrolling=0', [['videos'], ['mediaCleanup']]],
-  ['snappingOnly', 'snapping', 'gallery=snapping&snapping=1&edgeScrolling=0', [['snapping']]],
-  ['notesOnly', 'note-editing', 'gallery=note-editing&edgeScrolling=0', [['notes']]],
-  ['connectionsOnly', 'connection-editing', 'gallery=connection-editing&edgeScrolling=0', [['connections'], ['targets'], ['places'], ['elbow']]],
-  ['textEditingOnly', 'text-editing', 'gallery=text-editing&edgeScrolling=0', [['textEditing'], ['richText']]],
-  ['textFormatOnly', 'text-format', 'gallery=text-format&edgeScrolling=0', [['textFormat']]],
-  ['typingOnly', 'typing', 'gallery=text-format&edgeScrolling=0', [['reclick1'], ['reclick2'], ['reclick3'], ['typingPress1'], ['typingPress2'], ['typingPress3'], ['typingPress4']]],
-  ['commandOnly', 'command', 'gallery=text-format&edgeScrolling=0', [['command']]],
-  ['themeOnly', 'theme', 'gallery=theme&theme=light&edgeScrolling=0', [['theme']]],
-  ['detailsOnly', 'details', 'gallery=details&theme=light&edgeScrolling=0', [['details']]],
-  ['outlinesOnly', 'outlines', 'gallery=outlines&theme=light&edgeScrolling=0', [['outlines'], ['hints'], ['crop']]],
-  ['actionsOnly', 'selection-actions', 'gallery=selection-actions&edgeScrolling=0&reduceMotion=1', [['actions'], ['duplicates']]],
-  ['lasersOnly', 'laser', 'gallery=laser&edgeScrolling=0', [['laser']], ['runtime', 'sourceHash']],
+  ['framesOnly', 'frames', null, [['frames']]],
+  ['imagesOnly', 'image-import', 'gallery=image-import&edgeScrolling=0', [['images'], ['svg', 'svgSecurity'], ['mediaCleanup'], ['pictures']]],
+  ['videosOnly', 'videos', 'gallery=videos&edgeScrolling=0', [['videos'], ['copies']]],
+  ['videoBoardOnly', 'video-board', 'gallery=videos&edgeScrolling=0', [['mediaCleanup'], ['bands']]],
+  ['snappingOnly', 'snapping', null, [['snapping']]],
+  ['notesOnly', 'note-editing', null, [['notes']]],
+  ['connectionsOnly', 'connection-editing', null, [['connections'], ['targets'], ['places'], ['elbow']]],
+  ['textEditingOnly', 'text-editing', null, [['textEditing'], ['richText']]],
+  ['textFormatOnly', 'text-format', null, [['textFormat']]],
+  ['typingOnly', 'typing', null, [['reclick'], ['typingPress']]],
+  ['commandOnly', 'command', null, [['command']]],
+  ['themeOnly', 'theme', null, [['theme']]],
+  ['detailsOnly', 'details', null, [['details']]],
+  ['outlinesOnly', 'outlines', null, [['outlines'], ['hints'], ['crop']]],
+  ['actionsOnly', 'selection-actions', null, [['actions'], ['duplicates']]],
+  ['lasersOnly', 'laser', null, [['laser']], ['runtime', 'sourceHash']],
   ['erasersOnly', 'eraser', 'gallery=eraser&edgeScrolling=0', [['eraser']]],
   ['drawOnly', 'draw-input', 'gallery=draw-input', [['draw']]],
   ['creationOnly', 'creation', 'gallery=creation&edgeScrolling=0', [['creation']]],
-  ['selectionSemanticsOnly', 'selection-semantics', 'gallery=selection-semantics', [['selectionSemantics'], ['pick']]],
+  ['selectionSemanticsOnly', 'selection-semantics', null, [['selectionSemantics'], ['inputContexts'], ['pick']]],
   ['keyboardOnly', 'keyboard', 'count=500', [['keyboard']]],
   ['handlesOnly', 'handles', 'count=500', [['handles']]],
   ['cameraOnly', 'camera', 'count=500', [['camera']], []],
@@ -164,6 +166,51 @@ test('先公布当前窗口、准备再导航；每个字段顺序await，每个
   assert.deepEqual(report.errors, []); assert.deepEqual(report.blocked, [])
   assert.deepEqual(report.runtime, process.versions)
   assert.deepEqual(Object.keys(report).sort(), ['samples', 'errors', 'blocked', 'runtime'].sort())
+})
+
+test('一段一段的专项不先开画板，由各段自己开；段经 stage 拿，只跑分到的，一段都没分到就报红（#883）', async t => {
+  const saved = process.env.HICANVAS_NATIVE_PART
+  t.after(() => { if (saved === undefined) delete process.env.HICANVAS_NATIVE_PART; else process.env.HICANVAS_NATIVE_PART = saved })
+  const walk = async part => {
+    const f = await fixture(t), went = []
+    if (part) process.env.HICANVAS_NATIVE_PART = part; else delete process.env.HICANVAS_NATIVE_PART
+    const take = names => async ({ stage }) => { went.push(...names.filter(name => stage(name))); return { went: went.length } }
+    Object.assign(f.suite, { query: null, shares: true, samples: [{ first: take(['甲', '乙']) }, { second: take(['丙']) }] })
+    const run = runNativeSuite(f.suite, f.context)
+    return { f, run, went }
+  }
+  const whole = await walk()
+  assert.equal(await whole.run, true)
+  assert.deepEqual([whole.went, whole.f.events.map(([name]) => name)], [['甲', '乙', '丙'], ['create']])
+  // The report says how many stages there are and how many of them ran, for the check to hold its own count against.
+  assert.deepEqual((await whole.f.report()).stages, { asked: 3, ran: 3 })
+  const second = await walk('2/2')
+  await second.run
+  const { samples, stages } = await second.f.report()
+  assert.deepEqual([second.went, samples.length, stages], [['乙'], 2, { asked: 3, ran: 1 }])
+  const idle = await walk('4/4')
+  await assert.rejects(idle.run, /fixture 只有 3 段，分成 4 份，第 4 份什么都没跑。/)
+  await assert.rejects(idle.f.report, { code: 'ENOENT' })
+})
+
+test('样本按份轮流跑的专项（inTurns）只跑分到的那几个，不分份时全跑；一个都没分到就报红', async t => {
+  const saved = process.env.HICANVAS_NATIVE_PART
+  t.after(() => { if (saved === undefined) delete process.env.HICANVAS_NATIVE_PART; else process.env.HICANVAS_NATIVE_PART = saved })
+  const walk = async part => {
+    const f = await fixture(t), went = []
+    if (part) process.env.HICANVAS_NATIVE_PART = part; else delete process.env.HICANVAS_NATIVE_PART
+    Object.assign(f.suite, { inTurns: true, samples: ['甲', '乙', '丙'].map(name => ({ [name]: async () => went.push(name) })) })
+    return { f, run: runNativeSuite(f.suite, f.context), went }
+  }
+  const whole = await walk()
+  assert.equal(await whole.run, true)
+  assert.deepEqual(whole.went, ['甲', '乙', '丙'])
+  const second = await walk('2/2')
+  await second.run
+  const { samples, stages } = await second.f.report()
+  assert.deepEqual([second.went, samples.length, stages], [['乙'], 1, { asked: 3, ran: 1 }])
+  await assert.rejects((await walk('4/4')).run, /只有 3 段，分成 4 份，第 4 份什么都没跑。/)
+  assert.equal(selectNativeSuite({ imagesOnly: true }).inTurns, true)
 })
 
 test('camera报告不补runtime，带指纹的登记项回传当次sourceHash', async t => {
@@ -301,7 +348,8 @@ test('导出和扁平化的页面只在 WebKit 里开（#719），不再起 Elec
     assert.doesNotMatch(await read(name), /from 'electron'|spawnElectron|HICANVAS_TEST_ELECTRON|electron\.mjs/, name)
   }
   assert.match(await read('export-check.mjs'), /runWebKitProcess\(/)
-  assert.match(await read('flatten-check.mjs'), /runWebKitSuite\(/)
+  // Its probe takes the network from its process for good: never the one a lane keeps for the checks after it (#918).
+  assert.match(await read('flatten-check.mjs'), /runWebKitSuite\([^\n]*apart: true/)
 })
 
 test('printOnly先装守卫和外壳打印替身；框没守住就拒绝调用，框自己打印和其余打印入口一律拒绝', async () => {

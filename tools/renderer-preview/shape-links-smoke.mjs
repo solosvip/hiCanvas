@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { prepareEmbedsProbeWebKit } from './embeds-smoke.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 const check = (value, message) => { if (!value) throw new Error(message) }
 const frame = wc => wc.executeJavaScript('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
@@ -83,10 +84,11 @@ export async function prepareShapeLinksProbe({ createWindow, errors }) {
   return { window, opens, blocked, proof }
 }
 
-export async function shapeLinksSmoke(window, output, probe) {
+// `stage` says which of its stages are this share's (native-part.mjs); each opens the board anew, from `origin`.
+export async function shapeLinksSmoke(window, output, probe, origin, stage) {
   const wc = window.webContents, evaluate = code => wc.executeJavaScript(code)
   const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getState()')
-  const samples = [], mod = process.platform === 'darwin' ? 'meta' : 'control'
+  const samples = [], a = '[data-shape-link="shape:link-geo"]', mod = process.platform === 'darwin' ? 'meta' : 'control'
   // WebKit on a Mac tabs past links: the shell lets Tab on them (tabFocusesLinks, #688), which Playwright's WebKit
   // cannot be told, and Option-Tab is that Tab. WebKit elsewhere (the cloud's Linux) tabs to them, as Chromium.
   const tab = process.platform === 'darwin' ? ['alt'] : []
@@ -117,8 +119,8 @@ export async function shapeLinksSmoke(window, output, probe) {
     check(await evaluate(`document.querySelector('[data-shape-link-action=url]').value===${JSON.stringify(value)}`), '网址输入读回不符')
   }
   async function load() {
-    const url = new URL(wc.getURL()); url.search = '?gallery=shape-links&edgeScrolling=0'
-    await window.loadURL(url.href); await until(s => s.ready, '链接夹具'); await evaluate("document.querySelector('#canvas').focus();void 0")
+    await window.loadURL(new URL('/?gallery=shape-links&edgeScrolling=0', origin).href)
+    await untilDrawn(evaluate); await evaluate("document.querySelector('#canvas').focus();void 0")
     probe.opens.length = 0
   }
   const record = (s, id) => s.linkRecords.find(r => r.id === id)
@@ -128,9 +130,8 @@ export async function shapeLinksSmoke(window, output, probe) {
     samples.push({ label, selectedIds: s.selectedIds, revision: s.revision, commitCalls: s.commitCalls, toolId: s.toolId, linkEditing: s.linkEditing, opens: [...probe.opens] })
     await writeFile(join(output, `${samples.length}-${label}.png`), (await wc.capturePage()).toPNG())
   }
-  try {
+  async function opensAndKeys() {
     await load()
-    const a = '[data-shape-link="shape:link-geo"]'
     const attributes = await evaluate(`(()=>{const a=document.querySelector(${JSON.stringify(a)}),r=a.getBoundingClientRect();return {href:a.href,target:a.target,rel:a.rel,label:a.getAttribute('aria-label'),hidden:!!a.closest('[aria-hidden="true"]'),w:r.width,h:r.height}})()`)
     check(attributes.w === 44 && attributes.h === 44 && attributes.target === '_blank' && attributes.rel === 'noopener noreferrer' && attributes.label === '打开链接' && !attributes.hidden, '链接入口尺寸/可访问/属性不符')
     await click(a); check(await opened(1) === 1 && probe.opens[0].url === attributes.href, '一次点击没有恰好一个目标打开')
@@ -146,6 +147,9 @@ export async function shapeLinksSmoke(window, output, probe) {
     await key('Space', [], ' '); check(await opened(2) === 2, 'anchor Space 不应打开')
     await key('K'); check((await state()).toolId === 'laser', 'anchor K 未沿 #209 进入激光笔')
     await capture('native-open-keys')
+    return attributes
+  }
+  async function editing() {
     await load(); await point(180, 160)
     await click('[data-shape-link-action=open]')
     check(await evaluate('document.activeElement?.dataset.shapeLinkAction==="url"'), 'URL 输入没有初始焦点')
@@ -166,6 +170,8 @@ export async function shapeLinksSmoke(window, output, probe) {
     saved = await until(s => !s.linkEditing && !s.submitting, '清除')
     check(saved.commitCalls === 2 && record(saved, 'shape:link-geo').props.url === '' && !await evaluate(`!!document.querySelector(${JSON.stringify(a)})`), '清除没有移除链接')
     await capture('invalid-form-clear')
+  }
+  async function supported() {
     await load()
     for (const [id, x, y] of [['note', 470, 180], ['image', 760, 180], ['video', 1020, 180]]) {
       await point(x, y); check((await state()).selectedIds[0] === `shape:link-${id}`, `${id}选择前提失败`)
@@ -174,15 +180,21 @@ export async function shapeLinksSmoke(window, output, probe) {
       check(record(await state(), `shape:link-${id}`).props.url === `https://example.invalid/${id}-changed`, `${id}链接未保存`)
     }
     await capture('four-supported-types')
+  }
+  async function lockedOrText() {
     await load(); await click('[data-shape-link="shape:link-locked"]')
     check(await opened(1) === 1 && probe.opens[0].url.endsWith('/locked'), '锁定已有链接仍应只读打开')
     await point(860, 480); check(!(await state()).links.canEdit, '锁定对象不得编辑')
     await point(1100, 470); check(!(await state()).links.canEdit, '普通文字不得编辑附加链接')
     await capture('locks-unsupported')
+  }
+  async function besideText() {
     await load(); await wc.doubleClick(180, 160, { clickCount: 2 })
     await until(s => Boolean(s.textEditing), '本体文字双击')
     await key('K', [], 'k'); check((await state()).toolId === 'select' && await opened(0) === 0, '文字输入抢键或误打开链接')
     await key('Escape'); await capture('text-coexist')
+  }
+  async function besideVideo() {
     await load(); await wc.doubleClick(1020, 180, { clickCount: 2 })
     await until(s => s.interactingVideoId === 'shape:link-video', '本地视频互动')
     await evaluate("document.querySelector('video').focus();void 0")
@@ -191,15 +203,30 @@ export async function shapeLinksSmoke(window, output, probe) {
     await until(() => evaluate('!document.querySelector("video").paused'), '视频原生 Space')
     check((await state()).toolId === 'select' && (await state()).revision === '0' && await opened(0) === 0, '视频输入改了画板或误打开链接')
     await capture('video-coexist')
+  }
+  async function clippedByFrame() {
     await load()
     const clipping = await evaluate(`(()=>{const a=document.querySelector('[data-shape-link="shape:link-clipped"]');return {inside:document.elementFromPoint(298,447)?.closest('a')===a,outside:document.elementFromPoint(320,447)?.closest('a')!==a,rotation:document.querySelector('[data-shape-link-container="shape:link-child"]').style.transform}})()`)
     check(clipping.inside && clipping.outside && clipping.rotation.includes('rotate(0.5rad)'), '原生入口未遵循父框裁切/组旋转')
     await point(320, 447); check(await opened(0) === 0, '被裁区域仍能打开链接')
     await point(298, 447); check(await opened(1) === 1 && probe.opens[0].url.endsWith('/clipped'), '可见的裁切入口不能打开')
     await capture('frame-group-clipping')
+  }
+  async function zoomedOut() {
     await load(); await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:0,y:0,z:.5});void 0'); await flush()
     check(await evaluate(`document.querySelector(${JSON.stringify(a)}).getBoundingClientRect().width===22`), '链接没有按文档单位缩放')
     await capture('zoom-clipping')
+  }
+  try {
+    let attributes = null
+    if (stage('点开、键盘打开')) attributes = await opensAndKeys()
+    if (stage('改网址、撤销重做、清除')) await editing()
+    if (stage('便签、图片、视频上的链接')) await supported()
+    if (stage('锁定的和不能加链接的')) await lockedOrText()
+    if (stage('和改字不打架')) await besideText()
+    if (stage('和视频互动不打架')) await besideVideo()
+    if (stage('被画框裁掉的点不开')) await clippedByFrame()
+    if (stage('缩小后跟着缩')) await zoomedOut()
     await writeFile(join(output, 'shape-links-native.json'), JSON.stringify({ attributes, samples, proof: probe.proof }, null, 2))
     return { attributes, samples, proof: probe.proof }
   } catch (error) {

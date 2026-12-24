@@ -2,16 +2,17 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { resizePage, tabModifiers as tab } from './embeds-page.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 // Native interaction regression; uses only this run's guarded local fake pages.
-// Called by embeds-smoke.mjs after its existing 18 stages. Uses the existing
+// Called by embeds-smoke.mjs with the address of its board. Uses the existing
 // window's request and clipboard boundary, never starts another process.
 // Fixture contract: embedCase=interaction supplies G13/G06/Scratch, one valid
 // synthetic video and one text-capable geo without overlapping their centres.
 // Only fake-embed.html child DOM may be read by this test, never provider DOM.
 const check = (value, message) => { if (!value) throw new Error(message) }
 
-export async function embedsInteractionSmoke(window, output) {
+export async function embedsInteractionSmoke(window, output, address) {
   const wc = window.webContents, evaluate = code => wc.executeJavaScript(code)
   const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getState()')
   const flush = () => evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
@@ -58,9 +59,9 @@ export async function embedsInteractionSmoke(window, output) {
   const focusCanvas = () => evaluate('document.querySelector("#canvas").focus({preventScroll:true})')
   const exit = async () => { await click('[data-embed-action=finish-interaction]'); await until(s => !s.interactingEmbedId, '父侧退出按钮') }
 
-  const url = new URL(wc.getURL()); url.searchParams.set('gallery', 'embed-editing'); url.searchParams.set('embedCase', 'interaction'); url.searchParams.set('edgeScrolling', '0')
-  await window.loadURL(url.href)
-  const initial = await until(s => s.ready, '互动夹具')
+  await window.loadURL(address)
+  await untilDrawn(evaluate)
+  const initial = await state()
   const a = initial.embedRecords.find(r => r.type === 'embed' && r.props.url.includes('youtu'))?.id
   const b = initial.embedRecords.find(r => r.type === 'embed' && r.props.url.includes('figma'))?.id
   const video = initial.embedRecords.find(r => r.type === 'video')?.id

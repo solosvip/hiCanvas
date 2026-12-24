@@ -1,4 +1,4 @@
-import {prepareOfflineSlides} from './slides-export.mjs'
+import {prepareOfflineSlide} from './slides-export.mjs'
 import {createContentHost} from './content-host.mjs'
 import {createContentAssets} from './content-assets.mjs'
 import {jsonBody} from './local-request.mjs'
@@ -19,7 +19,7 @@ export function createContentRoutes(workspace) {
       const body=await jsonBody(req)
       if(new URL(req.url,'http://localhost').pathname==='/api/content-host/slides-export'){
         if(req.method!=='POST')throw serviceError('request.methodUnsupported',[],405)
-        return sendJson(res,200,await prepareOfflineSlides(workspace,{...body,parentOrigin:`http://${req.headers.host}`}))
+        return sendJson(res,200,await prepareOfflineSlide(workspace,{...body,parentOrigin:`http://${req.headers.host}`}))
       }
       if(req.method==='POST'){
         const parentOrigin=`http://${req.headers.host}`

@@ -1,6 +1,8 @@
-import { createElement as h } from 'react'
+import { createElement as h, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
+import { FittedPicture } from './fitted-picture.js'
 import { StaticFrame } from './image.js'
+import { ownSize } from './picture-copies.js'
 import { checkedScribble, ScribbleOverlay } from './scribble-overlay.js'
 import { checkedConnectionOverlay, SnapPoint } from './connection-overlay.js'
 import { checkedSnapGuides, SnapGuides } from './snap-guides.js'
@@ -8,6 +10,7 @@ import { checkedGrid } from './grid.js'
 import { checkedEraser, EraserOverlay } from './eraser-overlay.js'
 import { checkedLaser, LaserOverlay } from './laser-overlay.js'
 import { checkedHints, checkedOutline } from './outlines.js'
+import { wholePixel } from './whole-pixel.js'
 import { renderFault } from './words.js'
 const overlayStyle = Object.freeze({ position: 'absolute', inset: 'var(--spacing-none)', pointerEvents: 'none', transformOrigin: '0 0' })
 const itemStyle = Object.freeze({ position: 'absolute', left: 'var(--spacing-none)', top: 'var(--spacing-none)', transformOrigin: '0 0' })
@@ -49,40 +52,51 @@ export function checkedOverlays(value) {
   }))
 }
 
-function CropSource({ image, reduceMotion }) {
-  if (!image?.src) return null
-  const style = { position: 'absolute', left: image.x, top: image.y, maskImage: 'linear-gradient(var(--color-overlay-crop-ghost),var(--color-overlay-crop-ghost))', transform: `scale(${image.flipX ? -1 : 1},${image.flipY ? -1 : 1})` }
-  return image.isAnimated && (reduceMotion || !image.playing) ? h(StaticFrame, { src: image.src, alt: '', width: image.w, height: image.h, style }) : h('img', { src: image.src, alt: '', draggable: false, width: image.w, height: image.h, style })
+// The whole picture, pale, round what is left of it.
+function CropSource({ image, zoom, reduceMotion, pictureScale }) {
+  // The picture it is cut from is on the board, drawn from copies when it has some: so is this, from the first and
+  // for as long as the crop lasts, that nothing is put in its place under the hand.
+  const [own] = useState(() => pictureScale && ownSize(image.src))
+  if (!image.src) return null
+  const size = { width: image.w * zoom, height: image.h * zoom }
+  const style = { position: 'absolute', left: image.x * zoom, top: image.y * zoom, ...size,
+    maskImage: 'linear-gradient(var(--color-overlay-crop-ghost),var(--color-overlay-crop-ghost))',
+    transform: `scale(${image.flipX ? -1 : 1},${image.flipY ? -1 : 1})` }
+  if (image.isAnimated && (reduceMotion || !image.playing)) return h(StaticFrame, { src: image.src, alt: '', style })
+  if (!own) return h('img', { src: image.src, alt: '', draggable: false, style })
+  return h('div', { style }, h(FittedPicture, { scale: pictureScale, source: image.src, own, alt: '', long: Math.max(image.w, image.h), ...size }))
 }
 
-export function CanvasOverlays({ camera, overlays, reduceMotion }) {
-  const view = useValue(camera), items = useValue(overlays)
+export function CanvasOverlays({ camera, overlays, reduceMotion, pictureScale }) {
+  const { x, y, z: zoom } = useValue(camera), items = useValue(overlays)
   const still = useValue('crop image motion', () => reduceMotion?.get() || false, [reduceMotion])
-  // SVG camera transforms invalidate Chromium layout even with no rectangles.
-  // Position the HTML layer through compositing, as the scene does. Each edge
-  // counter-scales only its thickness. Fractional CSS outlines round to device
-  // pixels before the outer scale, so they cannot keep a constant screen width.
-  return h('div', { style: { ...overlayStyle, transform: `scale(${view.z}) translate3d(${view.x}px,${view.y}px,0)` }, 'data-canvas-overlays': '', 'aria-hidden': true },
+  // The layer follows the camera by whole pixels and is never scaled: what lies in it is laid out as large as it shows.
+  // WebKit draws what is in a scaled layer at 100% and magnifies that, and the trails, the box dragged out to choose
+  // with and the picture round a crop turned soft (#846, #878).
+  // SVG camera transforms invalidate Chromium layout even with no rectangles: an HTML layer is moved, as the scene is.
+  const follow = { ...overlayStyle, transform: `translate3d(${wholePixel(x * zoom)}px,${wholePixel(y * zoom)}px,0)` }
+  return h('div', { style: follow, 'data-canvas-overlays': '', 'aria-hidden': true },
     items.map((item, i) => {
       // The grid lives below the shape world, a focused group's frame in it, lines,
       // handles and hints on a canvas of their own.
       if (['grid', 'outline', 'hints', 'selection', 'connection', 'note', 'focused-group'].includes(item.kind)) return null
-      if (item.kind === 'scribble') return h(ScribbleOverlay, { key: `scribble:${i}`, item, zoom: view.z })
-      if (item.kind === 'eraser') return h(EraserOverlay, { key: `eraser:${i}`, item, zoom: view.z })
-      if (item.kind === 'laser') return h(LaserOverlay, { key: `laser:${item.id}`, item, zoom: view.z })
-      if (item.kind === 'snap-guides') return h(SnapGuides, { key: `snap-guides:${i}`, item, zoom: view.z })
-      if (item.kind === 'snap') return h(SnapPoint, { key: `snap:${i}`, item, zoom: view.z })
-      const { kind, bounds } = item, place = { ...itemStyle, width: bounds.w, height: bounds.h, transform: `translate3d(${bounds.x}px,${bounds.y}px,0) rotate(${item.rotation || 0}rad)` }
-      // The frame itself is with the other lines; this is the rest of the picture.
-      if (kind === 'crop') return h('div', { key: `crop:${item.id || i}`, 'data-overlay-kind': kind, 'data-overlay-id': item.id, style: place }, h(CropSource, { image: item.image, reduceMotion: still }))
-      const stroke = 'var(--spacing-overlay-brush-stroke)', thin = 1 / view.z
-      return h('div', { key: `${kind}:${item.id || i}`, 'data-overlay-kind': kind, 'data-overlay-id': item.id, style: { ...place, backgroundColor: 'var(--color-overlay-brush-fill)' } },
-        ['top', 'bottom', 'left', 'right'].map(edge => {
-          const horizontal = edge === 'top' || edge === 'bottom'
-          return h('div', { key: edge, 'data-overlay-stroke': edge, style: { ...itemStyle,
-            left: edge === 'right' ? '100%' : 'var(--spacing-none)', top: edge === 'bottom' ? '100%' : 'var(--spacing-none)',
-            width: horizontal ? '100%' : stroke, height: horizontal ? stroke : '100%', backgroundColor: 'var(--color-overlay-brush-stroke)',
-            transform: horizontal ? `scaleY(${thin}) translateY(-50%)` : `scaleX(${thin}) translateX(-50%)` } })
-        }))
+      if (item.kind === 'scribble') return h(ScribbleOverlay, { key: `scribble:${i}`, item, zoom })
+      if (item.kind === 'eraser') return h(EraserOverlay, { key: `eraser:${i}`, item, zoom })
+      if (item.kind === 'laser') return h(LaserOverlay, { key: `laser:${item.id}`, item, zoom })
+      if (item.kind === 'snap-guides') return h(SnapGuides, { key: `snap-guides:${i}`, item, zoom })
+      if (item.kind === 'snap') return h(SnapPoint, { key: `snap:${i}`, item, zoom })
+      const { kind, bounds } = item, named = { key: `${kind}:${item.id || i}`, 'data-overlay-kind': kind, 'data-overlay-id': item.id }
+      // The frame itself is with the other lines; this is the rest of the picture. No layer of its own: turned, one is
+      // drawn straight first and then turned, and that is soft too.
+      if (kind === 'crop') {
+        const turned = `translate(${bounds.x * zoom}px,${bounds.y * zoom}px) rotate(${item.rotation || 0}rad)`
+        return h('div', { ...named, style: { ...itemStyle, width: bounds.w * zoom, height: bounds.h * zoom, transform: turned } },
+          h(CropSource, { key: item.image.src, image: item.image, zoom, pictureScale, reduceMotion: still }))
+      }
+      // Each edge on a whole pixel by itself: the one that stays does not tremble while the other is dragged.
+      const [left, top, right, bottom] = [bounds.x, bounds.y, bounds.x + bounds.w, bounds.y + bounds.h].map(value => wholePixel(value * zoom))
+      return h('div', { ...named, style: { ...itemStyle, width: right - left, height: bottom - top, transform: `translate3d(${left}px,${top}px,0)`,
+        backgroundColor: 'var(--color-overlay-brush-fill)', outline: 'var(--spacing-overlay-brush-stroke) solid var(--color-overlay-brush-stroke)',
+        outlineOffset: 'calc(var(--spacing-overlay-brush-stroke) / -2)' } })
     }))
 }

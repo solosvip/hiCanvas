@@ -1,9 +1,11 @@
 import { writeFile, readFile } from 'node:fs/promises'
+import { checkWorldsNotLayered } from './compositing-guard.mjs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { pausedFrames, putFile } from './video-frames-smoke.mjs'
 import { startSlowForwarder } from './slow-forward.mjs'
 import { chooserOpenedBy } from './file-chooser.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 // Where a video's own controls are, on its box `b` (#622), in WebKit on the Mac, at the 320 points
@@ -77,6 +79,7 @@ export async function videoSmoke(window, output, files = null) {
   const initialFrames = await pausedFrames(wc, validIds, '#186 三个暂停视频')
   await writeFile(join(output, 'video-initial-ready.json'), JSON.stringify({ opened, initialFrames, preloadTrial: 'metadata' }, null, 2))
   await writeFile(join(output, 'video-initial-frames.png'), (await wc.capturePage()).toPNG())
+  await checkWorldsNotLayered(window)
   const before = await record('initial'), original = before.videoRecords.find(r => r.id === subject)
   check((await videoState()).fit === 'cover' && (await videoState()).box.w === 320, 'F19 视频外框或 cover 不符')
   check(await evaluate("document.querySelectorAll('[data-video-state=missing]').length === 2"), '缺资源/外链占位未显示')
@@ -210,7 +213,7 @@ export async function videoSmoke(window, output, files = null) {
       await window.playwright.route(url => url.href === address.href, forward)
       // WebKit asks again at the new address, which the suite's guard would stop as another origin.
       await window.playwright.route(url => url.origin === slow.url, route => route.continue())
-      await window.playwright.reload(); await until(async () => (await state())?.ready, '大视频重载')
+      await window.playwright.reload(); await untilDrawn(evaluate)
       await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:${100-large.x},y:${100-large.y},z:1});void 0`); await delay(80)
       await enter(300, 200, id => id === largeId)
       if (!(await videoState(largeId)).paused) await toggle(largeId)

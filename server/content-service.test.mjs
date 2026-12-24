@@ -94,11 +94,11 @@ test('关闭主服务同时停止内容端口',async t=>{
 })
 
 test('离线准备接口仅接受父客户端，不给子来源读取资源',async t=>{
-  const payload={pages:[{html:'<p>合成离线页</p>'}]}
+  const payload={page:{html:'<p>合成离线页</p>'}}
   const on=await setup(t)
   for(const headers of [{origin:'http://attacker.localhost:1'},{'x-hicanvas-client':'0'}])assert.equal((await on.api('/api/content-host/slides-export','POST',payload,headers)).status,403)
   const result=await on.api('/api/content-host/slides-export','POST',payload)
-  assert.equal(result.status,200);assert.ok(result.body.pages[0].endsWith(payload.pages[0].html));assert.deepEqual(result.body.externalResources,[])
+  assert.equal(result.status,200);assert.ok(result.body.page.endsWith(payload.page.html));assert.deepEqual(result.body.externalResources,[])
 })
 
 

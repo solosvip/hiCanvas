@@ -20,8 +20,11 @@ test('链接层可访问且原生打开受限，跟随文档坐标/相机旋转�
   assert.doesNotMatch(html, /aria-hidden="true"[^>]*>[^<]*<a/)
   assert.match(html, /href="https:\/\/example.invalid\/links"/)
   assert.match(html, /target="_blank"/); assert.match(html, /rel="noopener noreferrer"/)
-  assert.match(html, /scale\(0.5\) translate3d\(10px,20px,0\)/)
-  assert.match(html, /translate3d\(100px,150px,0\) rotate\(0.7853981633974483rad\)/)
+  // 图标按显示的大小排，不靠外层放大：外层一放大，系统内核就把按 100% 画好的那张拉大，图标糊了（#846）。
+  assert.match(html, /data-shape-links="" [^>]*--shape-link-zoom:0.5;transform:translate3d\(5px,10px,0\)/)
+  assert.match(html, /translate\(calc\(100px \* var\(--shape-link-zoom\)\),calc\(150px \* var\(--shape-link-zoom\)\)\) rotate\(0.7853981633974483rad\)/)
+  assert.doesNotMatch(html, /scale\(/)
+  assert.equal(html.match(/(?:width|height):calc\([^;"]+ \* var\(--shape-link-zoom\)\)/g)?.length, 8)
   assert.match(html, /var\(--spacing-shape-link-hit\)/); assert.match(html, /opacity:0.5/)
 })
 

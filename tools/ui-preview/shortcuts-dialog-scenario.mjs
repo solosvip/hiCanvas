@@ -39,9 +39,9 @@ export async function readShortcutsDialog(driver, { theme = 'light' } = {}) {
   const s = menuSteps(driver), r = {}, { key: bare, tapToScroll } = pointerSteps(driver)
   const toggle = async () => { await bare('/', 1 | 4); await driver.wait(700) }
   const tool = "t => [...document.querySelectorAll('[data-testid^=\"tools.\"][aria-pressed=\"true\"]')].map(e => e.dataset.testid)"
-  // How far the body has scrolled, to the nearest 2: WebKit's scroll to a key is animated and comes to
-  // rest on 239 or 240 of the 240 by chance (#716). The old one's readings are all even.
-  const scroll = "t => (b => b ? [2 * Math.round(b.scrollTop / 2), b.clientHeight] : null)(document.querySelector('[role=\"dialog\"]')?.children[1])"
+  // How far the body has scrolled, to the nearest 10: WebKit's scroll to a key is animated and comes to
+  // rest a pixel or two short of the 240 by chance (#716, #914). The old one's readings are all tens.
+  const scroll = "t => (b => b ? [10 * Math.round(b.scrollTop / 10), b.clientHeight] : null)(document.querySelector('[role=\"dialog\"]')?.children[1])"
   // How the focus shows on what has it: its ring, if any (the old one shows none until the keys move the focus).
   const ring = `t => {
     const at = document.activeElement, own = getComputedStyle(at), drawn = t.drawnRing(at)

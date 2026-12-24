@@ -127,11 +127,18 @@ test('手写字体的粗细写在字体登记里，不写在文字样式里；�
 test('a changed system font warns and reaches the host logger without blocking use', async () => {
   const warnings = [], logged = []
   let removed = false
-  const doc = { createElement: () => ({ style: {}, remove: () => { removed = true }, getBoundingClientRect: () => ({ width: 0 }) }),
+  const doc = { createElement: () => ({ style: {}, remove: () => { removed = true }, getBoundingClientRect: () => { read++; return { width: 0 } } }),
     body: { append() {} }, defaultView: { console: { warn: (...args) => warnings.push(args) } } }
-  const result = checkTextCalibration(doc, value => { logged.push(value); throw new Error('synthetic logger unavailable') })
+  // The board is there before any of it, and has the page to itself after each face (#906).
+  let read = 0
+  const rests = [], pause = async () => { rests.push(read) }
+  const onWarning = value => { logged.push(value); throw new Error('synthetic logger unavailable') }
+  const result = await checkTextCalibration(doc, { onWarning, pause })
+  assert.deepEqual(rests, Array.from({ length: 17 }, (_, face) => face * 6))
   assert.equal(result.length, 96)
+  assert.equal(new Set(result.map(({ font, weight, style, sample }) => [font, weight, style, sample].join())).size, 96)
   assert.equal(removed, true)
+  assert.deepEqual(await checkTextCalibration(doc, { onWarning, pause }), [])
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(logged.length, 1)
   assert.equal(logged[0].kind, 'text-layout-calibration')

@@ -82,8 +82,6 @@ export async function compareFilms(directory){
     tolerance:{channelDelta:8,maxChangedRatio:.01,maxMeanAbsoluteDifference:.5,pcmMaxAbsoluteDifference:0,colour:near},
     results,colours,pcm,legacy,file:first.artifacts.file,decoded:first.artifacts.decoded,
     elapsed:{first:first.artifacts.elapsed,repeat:repeat.artifacts.elapsed,ratio:repeat.artifacts.elapsed/first.artifacts.elapsed},
-    slow:{first:first.artifacts.slow,repeat:repeat.artifacts.slow},slowAudio:{first:first.artifacts.slowAudio,repeat:repeat.artifacts.slowAudio},
-    failures:repeat.artifacts.failures,phaseFailures:repeat.artifacts.phaseFailures,
   }
   await writeFile(join(directory,'report.json'),JSON.stringify(report,null,2))
   return report

@@ -75,6 +75,14 @@ export const appText = Object.freeze({
   // A slide set exported as HTML (src/slides-export-html.js), in the language at the moment of the
   // export: the pages' language mark, the folder of a set with no name, and Play.html's buttons.
   slidesExport: Object.freeze({ lang: 'zh-CN', untitled: 'AI 幻灯片', pages: '翻页控制', previous: '上一页', next: '下一页' }),
+  // 导出's short notices when its button is gone (export-jobs.js, #907), of what was exported.
+  exports: Object.freeze({
+    web: '网页', film: '影片', slides: '幻灯片', done: kind => `${kind}导出完成`, failed: kind => `${kind}导出失败`,
+    online: (name, addresses) => `${name}；${addresses.length} 项在线资源需要联网：${addresses.join('，')}`,
+    unexplained: '请再试一次。',
+    // Asked before the board is left or the window closed while one is under way (save-guard.js).
+    leaving: Object.freeze({ message: '正在导出，现在离开会中断。仍要离开？', leave: '离开', stay: '取消' }),
+  }),
   // The notices of the board's requests to the Agent (request-feedback.js).
   requests: Object.freeze({
     failed: '画板任务未完成', done: '画板任务已完成', waiting: '等待 Agent 连接', working: 'Agent 正在制作', sent: '画板请求已发送',
@@ -152,7 +160,13 @@ export const appText = Object.freeze({
     otherScreenshot: '另一张标注截图还在生成，请稍后再试。', chooseImage: '请选择一张图片后再按标注生成网页。',
     chooseWebPage: '请选择一个已生成网页的 AI 网页。', chooseFilm: '请选择 AI 影片。', chooseSlides: '请选择一个 AI 幻灯片。',
     chooseFilledSlides: '请选择一个已有内容的 AI 幻灯片。', slidesEmpty: '当前 AI 幻灯片还没有可导出的页面。',
-    slidesTooLarge: '离线幻灯片超过200页或20 MiB原始HTML。', originalMissing: '当前图片没有可读取的原始文件。',
+    slidesTooMany: most => `一套幻灯片最多导出 ${most} 页。`, slidePageTooLarge: '这一页超过 32 MiB。',
+    // One page of a set exported as HTML failed (#874), `why` said in full: the first; a later one, those before it saved
+    // in `folder`; and Play.html, which turns them, when all are there.
+    slidePageNotExported: (page, why) => `第 ${page} 页没有导出来：${why}`,
+    slidePartExported: (page, folder, why) => `第 ${page} 页没有导出来，「${folder}」文件夹里只有前 ${page - 1} 页，不是完整的一套。原因：${why}`,
+    slidesNotPlayable: (folder, why) => `每一页都存进「${folder}」文件夹了，翻页用的 Play.html 没有存下：${why}`,
+    originalMissing: '当前图片没有可读取的原始文件。',
     originalUnreadable: status => `读取当前图片失败：${status}`, slidePageNotDrawn: '图片页没有画出来。', downloadFailed: status => `读取原图失败：${status}`,
     pageChanged: '这个网页已在别处修改，这次的文字修改没有保存。', pageNotReady: '网页编辑通道尚未就绪，请稍后重试。',
     pageWordsMade: '这段字是网页自己算出来的，要改请让 Agent 改。',

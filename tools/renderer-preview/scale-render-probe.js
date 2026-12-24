@@ -18,7 +18,16 @@ export async function runScaleRenderProbe() {
     // The renderer mounts its text-editing view on every mount (#132), and that
     // view observes changes; a readonly Store has none to report.
     addHistoryInterceptor: () => () => {},
-    query: { ids: (type, expression) => ({ get: () => new Set(records.filter(r => r.typeName === type && Object.entries(expression()).every(([key, value]) => r[key] === value.eq)).map(r => r.id)) }) },
+    query: {
+      ids: (type, expression) => ({
+        get: () => {
+          const fits = r => r.typeName === type && Object.entries(expression()).every(([key, value]) => r[key] === value.eq)
+          return new Set(records.filter(fits).map(r => r.id))
+        },
+      }),
+      // Who is bound to whom (renderer/paint-reach.js): nobody here.
+      index: () => ({ get: () => new Map() }),
+    },
     createComputedCache: (_name, derive) => ({ get: id => byId.has(id) ? derive(byId.get(id)) : undefined }),
   }
   const host = document.createElement('div'); document.body.append(host)

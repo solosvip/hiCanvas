@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 // #814: Esc with a list dropped in a generation panel shuts that list alone, in the Swift shell itself:
 // only WebKit there leaves the keys with the page when a button is pressed. On the board of the check
-// that runs it (./shell-input-check.mjs): two made-up image models that are never asked for anything, an
+// that runs it (./shell-key-steps.mjs): two made-up image models that are never asked for anything, an
 // AI image frame and an AI slide set, each with its panel once chosen, both taken off again at the end.
 const models = ['Probe model A', 'Probe model B']
 const frames = [
@@ -16,10 +16,8 @@ const frames = [
 export async function checkListEscape(it) {
   const { shell, until } = it
   for (const name of models) await it.api('/api/image-models', 'POST', { name, protocol: 'openai-images', baseUrl: 'http://127.0.0.1:9', model: 'probe' })
-  const { revision } = await it.api(`/api/canvas${it.board}`)
-  const made = await it.api(`/api/canvas/operations${it.board}`, 'POST', { expectedRevision: revision, operations: frames.map(
-    ({ id, x, y, w, h, name, meta }) => ({ type: 'create_shape', id, shapeType: 'frame', x, y, meta, props: { w, h, name, color: 'blue' } })) })
-  assert.ok(made.revision, `AI 框没画上：${JSON.stringify(made)}`)
+  await it.draw(frames.map(({ id, x, y, w, h, name, meta }) =>
+    ({ type: 'create_shape', id, shapeType: 'frame', x, y, meta, props: { w, h, name, color: 'blue' } })))
   const chosen = async () => ((await it.api(`/api/selection${it.board}`)).selection?.selectedShapes ?? []).map(shape => shape.id).join()
   // Where the middle of what the selector finds is, once it is there.
   const middle = (selector, what) => until(() => shell.evaluate(`const box = document.querySelector(selector)?.getBoundingClientRect()
@@ -41,9 +39,6 @@ export async function checkListEscape(it) {
     await shell.press('Escape', 53)
     await until(async () => [(await there())[0], await chosen()], ([open, ids]) => !open && !ids, `下拉收起后再按 Esc 放开${panel}的框`)
   }
-  const { revision: now } = await it.api(`/api/canvas${it.board}`)
-  const gone = await it.api(`/api/canvas/operations${it.board}`, 'POST',
-    { expectedRevision: now, operations: [{ type: 'delete', ids: frames.map(frame => frame.id) }] })
-  assert.ok(gone.revision, `AI 框没拿掉：${JSON.stringify(gone)}`)
+  await it.draw([{ type: 'delete', ids: frames.map(frame => frame.id) }])
   await until(it.shapes, n => n === 2, '页面上只剩两个方块')
 }

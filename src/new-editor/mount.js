@@ -1,7 +1,7 @@
 import { createElement as h } from 'react'
 import { computed, react } from '@tldraw/state'
 import { createEditorSession, createCanvasInteraction, canvasToolRegistry } from '../../engine/index.js'
-import { mountCanvasRenderer, mountSlidePage, prepareCanvasFonts, loadGeneratedFrame, measureFrameTitle } from '../../renderer/index.js'
+import { mountCanvasRenderer, mountSlidePage, prepareCanvasFonts, checkTextCalibration, loadGeneratedFrame, measureFrameTitle } from '../../renderer/index.js'
 import { describeService } from '../../server/words.mjs'
 import { mountCanvasUi } from '../../ui/index.js'
 import { mountMinimalUi } from '../../ui/minimal/index.js'
@@ -9,12 +9,14 @@ import { canvasHandleMetrics } from './handle-metrics.js'
 import { drawInteraction } from './draw-interaction.js'
 import { attachCanvasInput, controlClickIsRight, isRightPress } from './input.js'
 import { keepSideState, readSavedView, openingCamera } from './side-state.js'
+import { createAsPressed } from './as-pressed.js'
 import { createWindowClipboard } from './clipboard.js'
 import { createBookmarkMediaClient } from './bookmark-media-client.js'
 import { createMediaIntake } from './media-intake.js'
 import { saveOriginal } from './save-original.js'
 import { createPageExport } from './page-export.js'
 import { createSlidesExport } from './slides-export.js'
+import { createExportJobs } from './export-jobs.js'
 import { guardSaves, noticeShows } from './save-guard.js'
 import { offerConflictBackup } from './conflict-backup.js'
 import { createToasts } from './toasts.js'
@@ -82,8 +84,8 @@ export async function mountNewEditor(host, {
     const camera = openingCamera(savedView, pageId)
     // The system clipboard (#404): copying asks the local service for the content, pasting goes
     // through its paste route (both on the channel). The Swift shell's bridge pastes for the page (#635).
-    const shellPaste = view.hiCanvasDesktop?.paste
-    const clipboard = createWindowClipboard({ host: canvas, transport: channel, shellPaste, onError: error => report(error) })
+    const shellPaste = view.hiCanvasDesktop?.paste, asPressed = createAsPressed(view)
+    const clipboard = createWindowClipboard({ host: canvas, transport: channel, shellPaste, asPressed, onError: error => report(error) })
     // A pasted web address's card reads the page's title, description and pictures through the
     // local service, the pictures saved with the board (#410, ADR 0016; what the old app fetches
     // was seen on synthetic pages for #203 and #204, feature list F11). Temporary files left
@@ -168,6 +170,15 @@ export async function mountNewEditor(host, {
     // The panel under an AI image frame: the image models and its prompt sent (#447); the settings' changes
     // to the models have its list read again (#446).
     const generation = createImageGeneration({ session, channel, pageId })
+    // The short notices at the bottom right (#399): what became of the board's requests to the Agent,
+    // of 按标注修改 and of an export whose button is gone (#907).
+    const shortNotices = createToasts(toasts, { language })
+    disposers.push(() => shortNotices.dispose())
+    // 导出 on the toolbar over a page, film or slide set, carried on whether or not its button shows (#907).
+    const exporting = createExportJobs({
+      session, toasts: shortNotices, page: createPageExport({ session, document, host: canvas }),
+      slides: createSlidesExport({ session, channel, document, host: canvas, theme: () => interaction.state.get().theme, language }),
+    })
     const menuExtras = h(MenuExtras, {
       language,
       onModelsChanged: () => generation.models.refresh(),
@@ -184,8 +195,7 @@ export async function mountNewEditor(host, {
       // a slide set's 导出 (#443), and the pages of its show drawn as the board draws them (#447).
       media: {
         replace: id => media?.chooseReplacement(id), download: file => saveOriginal(document, file),
-        annotate: (kind, id) => annotations[kind](id), exportPage: createPageExport({ session, document, host: canvas }),
-        exportSlides: createSlidesExport({ session, channel, document, host: canvas, theme: () => interaction.state.get().theme, language }),
+        annotate: (kind, id) => annotations[kind](id), exports: exporting,
         editPage: id => pageEdit.begin(id), finishPageEdit: id => pageEdit.finish(id),
         slidePage: (place, options) => {
           const page = mountSlidePage(place, { ...options, store: session.store, loadGeneratedFrame, language: interaction.state.get().language })
@@ -197,6 +207,7 @@ export async function mountNewEditor(host, {
       generation,
     })
     disposers.push(() => ui.unmount())
+    disposers.push(() => exporting.stop())
     media = createMediaIntake({ area: dropArea, canvas, session, interaction, metadata, onError: report })
     disposers.push(() => media.dispose())
     disposers.push(clipboard.attach(interaction, { onFiles: media.paste }))
@@ -210,13 +221,12 @@ export async function mountNewEditor(host, {
     let sideState = null
     saveGuard = guardSaves({
       host, notices, session, onRetry: () => { sideState?.saveNow(); pageEdit.retry() }, alsoUnsaved: pageEdit.unsaved, language,
+      exporting: () => exporting.running() > 0, breakOff: exporting.breakOff,
     })
     disposers.push(() => saveGuard.dispose())
     // Work the service will not take: back it up, then load the latest board (#398).
     disposers.push(offerConflictBackup({ notices, session, forgetHistory: () => channel.forgetHistory(actor), language }))
     // What became of the board's requests to the Agent (#399).
-    const shortNotices = createToasts(toasts, { language })
-    disposers.push(() => shortNotices.dispose())
     disposers.push(followRequests({ read: channel.agentRequests, toasts: shortNotices }))
     // The picture and its annotations sent to the image model or the Agent (#443).
     annotations = createAnnotationSend({ session, interaction, channel, pageId, document, host: canvas, toasts: shortNotices })
@@ -224,6 +234,7 @@ export async function mountNewEditor(host, {
     sideState = keepSideState({ interaction, store: session.store, channel, pageId, keepView: savedView.unread, onStatus: saveGuard.report })
     disposers.push(() => sideState.stop())
     canvas.focus({ preventScroll: true })
+    void checkTextCalibration(document)
     return dispose
   } catch (error) {
     dispose()

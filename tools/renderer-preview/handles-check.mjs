@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startInteractionPreview } from './service.mjs'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
 
 // The selection's handles, resized and turned with real pointer and keys, saved once a drag, in
 // WebKit (#728): the steps of the old Electron launcher that nothing else ran (handle-smoke.mjs).

@@ -3,11 +3,15 @@ name: hiCanvas checks
 # some checks (tools/merge-pr.mjs, #733). Nothing for the others, which GitHub then names by itself.
 run-name: "${{ github.event_name == 'workflow_dispatch' && (inputs.try && format('试跑 {0}', inputs.try) || format('整轮 {0}', inputs.mode)) || '' }}"
 
-# The whole check, split over machines that run at once (#316, #328, #329): rules and build
-# on one, the tests in six shares, the native checks on twenty-four Linux machines and the
-# few that only pass on a Mac on three of GitHub's Macs (#369). A pull request's native
-# checks run only what its change touches, by the records main's run left of what each
-# check ran (tools/native-select.mjs): a machine with nothing to run stops in seconds.
+# The whole check, split over machines that run at once (#316, #328, #329): the guard, the rules
+# and the build on one; the unit tests, in small shares, and the native checks on thirty-three Linux
+# machines that take them from one list, each the next whenever one of its five lanes is free (#918);
+# and those that only pass on a Mac on GitHub's Macs (#369), of
+# which it runs five at once, with forty machines in all. Some that run on Linux run on a
+# Mac too once a change that reaches them is merged, and once a day (#906), and no pull request
+# waits for them. A pull request's native checks run only what its change touches, by the records
+# main's run left of what each check ran (tools/native-select.mjs): a machine with nothing to run
+# stops in seconds.
 # Main runs every one, recording, as the net for what that choice missed: when it fails an
 # issue opens and nothing else merges until it is mended (tools/main-alarm.mjs).
 # The installed dependencies are cached as they are, keyed on the lock file without its
@@ -38,6 +42,10 @@ on:
         description: 试跑连跑几次，遇到没过就停、留下那次的现场
         type: number
         default: 1
+      lanes:
+        description: 试跑同时跑几项；不填就和整轮一样：Linux 五项，GitHub 的 Mac 两项
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -51,323 +59,367 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The project guard kit (scripts/check.py, sxx-project-init): line count and width, secrets and
+  # The project guard kit (scripts/check.py, sxx-project-init), line count and width, secrets and
   # kept documents commit by commit since the base, the document map, rule files, hook register,
-  # lock contract and its own tests. Plain Python on a machine of its own, beside the others.
-  guard:
+  # lock contract and its own tests, which is plain Python; and beside it on the same machine
+  # hiCanvas's own rules and the build (#906). The name is the one the lock contract asks for
+  # (scripts/github/main-protection.json).
+  rules:
     name: 护栏
     if: ${{ !inputs.try }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      HICANVAS_CHECK_BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - run: python3 scripts/check.py --base "$HICANVAS_CHECK_BASE"
-        env:
-          HICANVAS_CHECK_BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
-
-  rules:
-    name: 规则与构建
-    if: ${{ !inputs.try }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - run: mkdir -p .scratch && jq 'del(.version, .packages[""].version)' package-lock.json > .scratch/npm-cache-key.json
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-      - uses: actions/cache/restore@v6
+      # The Node 24 the machine comes with, where actions/setup-node would find it: run beside other steps, that one now and
+      # then read a file GitHub was just writing for the next of them, and failed (#906). And what may come from the cache:
+      # the packages by the lock file without its version lines; the browser and what is built in Swift, by the image too.
+      - &keys
+        id: of
+        run: |
+          node=$(ls -d "$RUNNER_TOOL_CACHE"/node/24.*/*/bin | sort -V | tail -n 1)
+          [ -x "$node/node" ] || { echo "这台机器没有带 Node 24：要先用 actions/setup-node 装上"; exit 1; }
+          "$node/node" --version
+          echo "$node" >> "$GITHUB_PATH"
+          mkdir -p .scratch && jq 'del(.version, .packages[""].version)' package-lock.json > .scratch/npm-cache-key.json
+          echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+          echo "webkit=$ImageOS-$ImageVersion-$(jq -r '.packages["node_modules/playwright-core"].version' package-lock.json)" >> "$GITHUB_OUTPUT"
+          sources="desktop/mac/Package.swift desktop/mac/Sources tools/swift-shell.mjs tools/cloud-screen.swift"
+          echo "swift=$ImageOS-$ImageVersion-$(git rev-parse $(printf 'HEAD:%s ' $sources) | shasum | cut -c1-20)" >> "$GITHUB_OUTPUT"
+      - &modules
+        uses: actions/cache/restore@v6
         id: modules
+        background: true
         with:
           path: node_modules
           key: modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.scratch/npm-cache-key.json') }}
-      - if: steps.modules.outputs.cache-hit != 'true'
+      - &fetched
+        wait: modules
+      - &packages
+        if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts --no-audit --no-fund
-      # Saved by main for the pull requests (and by a manual run for its branch), as installed.
-      - if: github.event_name != 'pull_request' && steps.modules.outputs.cache-hit != 'true'
+      # Saved by main for the pull requests (and by a manual run for its branch), as installed; the Macs save their own.
+      - &packages-kept
+        if: github.event_name != 'pull_request' && steps.modules.outputs.cache-hit != 'true' && (github.job == 'rules' || runner.os == 'macOS')
         uses: actions/cache/save@v6
         with:
           path: node_modules
           key: ${{ steps.modules.outputs.cache-primary-key }}
-      - run: npm run check:rules -- --base "$HICANVAS_CHECK_BASE"
-        env:
-          HICANVAS_CHECK_BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+      - parallel:
+          - run: python3 scripts/check.py --base "$HICANVAS_CHECK_BASE"
+          - run: npm run check:rules -- --base "$HICANVAS_CHECK_BASE"
 
-  tests:
-    name: 单元测试 ${{ matrix.part }}/6
-    if: ${{ !inputs.try }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4, 5, 6]
-    steps:
-      - uses: actions/checkout@v7
-      - run: mkdir -p .scratch && jq 'del(.version, .packages[""].version)' package-lock.json > .scratch/npm-cache-key.json
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-      - uses: actions/cache/restore@v6
-        id: modules
-        with:
-          path: node_modules
-          key: modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.scratch/npm-cache-key.json') }}
-      - if: steps.modules.outputs.cache-hit != 'true'
-        run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: node tools/run-test-shard.mjs ${{ matrix.part }}/6
-
-  # The Linux machines' native checks; native-mac below runs the same steps on the Macs
-  # (#369). Each machine lists its share of the checks for its place (--where), one of as
-  # many shares as its job has machines.
+  # The unit tests and the Linux machines' native checks; native-mac below runs the same steps on the Macs
+  # (#369). The machines share one list and take from it (--together, tools/round-list.mjs), so that one that comes late or
+  # is slow does less and none waits for it (#918). Where there is no list each runs a share of its own, one of as
+  # many as its job has machines, as the Macs do.
   native:
-    name: 真机检查 ${{ matrix.part }}/24
+    name: 单元测试和真机检查 ${{ matrix.part }}/33
     if: ${{ !inputs.try }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       NATIVE_WHERE: linux
+      # Five at a time on each: with the pages bundled and drawn by the processor one check leaves most of its 4 cores
+      # idle. The same 24 checks took 785 seconds in all four at a time, 657 five at a time, and longer again seven at a
+      # time (#883).
+      NATIVE_LANES: '5'
+      NATIVE_ROUND: --together
+      # The checks' pages as the app ships them, a tenth less work than as it is developed (#918). After a merge the
+      # latter, where React says on the console what is wrong with what it is given, and a check that finds that fails.
+      HICANVAS_PAGES: &pages ${{ github.event_name != 'push' && inputs.mode != 'record' && 'shipped' || '' }}
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33]
     steps: &native-steps
-      # The previews the checks start listen on fixed ports from 43300 up. Linux picks the port of an
-      # outgoing connection from a range that holds them, and one so taken keeps a check from starting
-      # (#745): keep them out, before anything here opens a connection.
-      - if: runner.os == 'Linux'
+      # A Linux machine is new and gone in a minute. What it unpacks is not written out to its disk, which is slow and holds
+      # up all that is read meanwhile, and the largest programs the checks start, which come with the machine, are read from
+      # there ahead: together two of the twelve seconds before its first check (#918).
+      # Then the commit it checks and no more, by git itself: with all it sees to besides, actions/checkout takes a Mac five
+      # seconds. The commit main's records were made on, which choosing compares with, is fetched by itself
+      # (tools/record-commits.mjs, #906). A machine can be cut off from GitHub for a minute (#734): three tries.
+      - &checkout
         run: |
-          cat /proc/sys/net/ipv4/ip_local_port_range
-          sudo sysctl -w net.ipv4.ip_local_reserved_ports=43300-43499
-      # Choosing compares with the commit main's records were made on: the whole history.
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: ${{ env.NATIVE_MODE == 'select' && '0' || '1' }}
-      # A runner can be cut off from GitHub for a minute (#734): three tries, red only when all three fail.
-      - if: env.NATIVE_MODE == 'select'
-        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo sysctl -q -w vm.dirty_background_ratio=80 vm.dirty_ratio=90 vm.dirty_writeback_centisecs=0 vm.dirty_expire_centisecs=360000
+            own=/usr/lib/x86_64-linux-gnu
+            (cat "$RUNNER_TOOL_CACHE"/node/24.*/x64/bin/node $own/libLLVM.so.* $own/libgallium-* $own/libicudata.so.* $own/libz3.so.4 > /dev/null 2>&1 &)
+          fi
+          git init -q -b main . && git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           for try in 1 2 3; do
-            git fetch -q --no-tags origin main && exit 0
+            git fetch -q --no-tags --depth=1 origin "$GITHUB_SHA" && break
+            [ "$try" = 3 ] && exit 1
             sleep $((try * 10))
           done
-          exit 1
-      - run: mkdir -p .scratch && jq 'del(.version, .packages[""].version)' package-lock.json > .scratch/npm-cache-key.json
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-      - uses: actions/cache/restore@v6
-        id: modules
-        with:
-          path: node_modules
-          key: modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.scratch/npm-cache-key.json') }}
-      - if: steps.modules.outputs.cache-hit != 'true'
-        run: npm ci --ignore-scripts --no-audit --no-fund
-      # Linux's are saved by rules; the Macs save their own, as rules does.
-      - if: runner.os == 'macOS' && github.event_name != 'pull_request' && steps.modules.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: node_modules
-          key: ${{ steps.modules.outputs.cache-primary-key }}
-      # Main's records, of the commit the pull request was based on or else the latest; none
-      # found, everything runs.
-      - if: env.NATIVE_MODE == 'select'
+          git checkout -q --detach FETCH_HEAD
+      - *keys
+      # A Mac of GitHub's is unlike the one the app is made on in two ways (#754): it is in English, so the words
+      # the system itself says are, and it lacks the PingFang a Mac installs with its system, so Chinese comes
+      # out 1–2% wider than laid out. Beside all that follows, until the checks begin.
+      - if: runner.os == 'macOS'
+        id: ours
+        background: true
+        run: |
+          defaults write -g AppleLanguages -array zh-Hans-US en-US
+          defaults write -g AppleLocale zh-Hans_US
+          node tools/cloud-pingfang.mjs
+      # All that comes from elsewhere, at the same time (#906), and nothing waits for more of it than it needs (#918).
+      - *modules
+      # Main's records, of the commit the pull request was based on or else the latest; none found, everything runs.
+      - if: env.NATIVE_MODE == 'select' || env.NATIVE_MODE == 'record' && env.NATIVE_WHERE == 'mac'
+        id: records
+        background: true
         uses: actions/cache/restore@v6
         with:
           path: .scratch/cloud-records
           key: native-records-${{ github.event.pull_request.base.sha || github.sha }}
           restore-keys: native-records-
+      # Playwright's WebKit; on Linux with the system's libraries it needs, all of it as installed, in one archive
+      # (#883). Nothing the shell's checks use.
+      - if: env.NATIVE_WHERE != 'shell'
+        id: installed
+        background: true
+        uses: actions/cache/restore@v6
+        with:
+          path: &browser ${{ runner.os == 'macOS' && '~/Library/Caches/ms-playwright' || format('{0}/webkit-installed', runner.temp) }}
+          key: webkit-installed-${{ steps.of.outputs.webkit }}-${{ hashFiles('tools/install-webkit.mjs') }}
+      # What the shell's checks build in Swift, kept for as long as its sources and the machines' Swift are the same (#883).
+      - if: runner.os == 'macOS' && (env.NATIVE_WHERE == 'shell' || contains(inputs.try, 'shell'))
+        id: built
+        background: true
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/swift-built
+          key: swift-built-${{ steps.of.outputs.swift }}
+      # What the round's list is asked for with.
+      - if: env.NATIVE_ROUND != ''
+        id: round
+        background: true
+        uses: ./.github/actions/cache-access
+      - *fetched
+      - *packages
+      # The pages the checks open.
+      - id: pages
+        background: true
+        run: node tools/bundle-ahead.mjs .scratch/native-checks/bundles
+      - wait: records
+      # Out of the way of those this round makes, which go in that folder.
+      - if: env.NATIVE_MODE == 'record' && env.NATIVE_WHERE == 'mac'
+        run: mkdir -p .scratch/cloud-records && mv .scratch/cloud-records .scratch/last-records
       # Each machine keeps its share of every check whatever is chosen, so that one that
-      # found other records than the next can drop only its own. Which browsers they open
-      # (#618): WebKit is installed only where a check needs it.
+      # found other records than the next can drop only its own. A pull request chooses among all its
+      # checks; a round of main's only among those a Mac goes through a second time (#906). Which browsers they open
+      # (#618) comes with their names: WebKit is installed only where a check needs it. A trial's are named by hand.
       - id: pick
-        run: |
-          node tools/run-native-checks.mjs --where "$NATIVE_WHERE" --shard "$NATIVE_SHARE" $NATIVE_SELECT --list | tee .scratch/pick.txt
-          ids=$(tail -n 1 .scratch/pick.txt | tr ' ' ',')
-          echo "ids=$ids" >> "$GITHUB_OUTPUT"
-          if [ -n "$ids" ]; then echo "browsers=$(node tools/run-native-checks.mjs --only "$ids" --browsers)" >> "$GITHUB_OUTPUT"; fi
+        background: true
+        run: node tools/run-native-checks.mjs $NATIVE_CHOICE --list
         env:
-          NATIVE_SHARE: ${{ matrix.part }}/${{ strategy.job-total }}
-          NATIVE_SELECT: ${{ env.NATIVE_MODE == 'select' && '--select .scratch/cloud-records' || '' }}
-      # Playwright's WebKit, in its own cache outside the project; on Linux with the system's
-      # libraries it needs, after putting back the Ubuntu archive a machine may lack (#648).
-      # The system libraries' packages, kept between runs (#679): one cache per runner image and
-      # Playwright version, starting from an older one when either moved on.
-      - if: contains(steps.pick.outputs.browsers, 'webkit') && runner.os == 'Linux'
-        id: debs
-        run: echo "key=webkit-debs-$ImageOS-$ImageVersion-$(node -p "require('./node_modules/playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
-      - if: contains(steps.pick.outputs.browsers, 'webkit') && runner.os == 'Linux'
+          NATIVE_CHOICE: ${{ inputs.try && format('--only {0}', inputs.try) || format('--where {0} --shard {1}/{2} {3} {4}',
+            env.NATIVE_WHERE, matrix.part, strategy.job-total, env.NATIVE_ROUND, env.NATIVE_MODE == 'select' && '--select .scratch/cloud-records'
+            || env.NATIVE_MODE == 'record' && env.NATIVE_WHERE == 'mac' && '--later .scratch/last-records' || '') }}
+      - wait: [installed, built]
+      # The browser as it was installed.
+      - if: steps.installed.outputs.cache-hit == 'true'
+        id: webkit
+        background: true
+        run: node tools/install-webkit.mjs --back
+        env:
+          WEBKIT_ARCHIVE: ${{ runner.temp }}/webkit-installed
+      # The app's window is bigger than the screen a GitHub Mac has (#733).
+      - if: runner.os == 'macOS' && (env.NATIVE_WHERE == 'shell' || contains(inputs.try, 'shell'))
+        background: true
+        run: |
+          mkdir -p "$BUILT" && cd "$BUILT"
+          [ -x cloud-screen ] || swiftc -o cloud-screen "$GITHUB_WORKSPACE/tools/cloud-screen.swift"
+          ./cloud-screen
+          echo "HICANVAS_SHELL_BINARY=$BUILT/hiCanvas" >> "$GITHUB_ENV"
+        env:
+          BUILT: ${{ runner.temp }}/swift-built
+      # No program is kept for these sources: what was last built of them, by the Swift tests of a machine of the same image,
+      # is brought back, and only the changed files are compiled, seconds instead of most of a minute (#918).
+      - if: steps.built.outcome == 'success' && steps.built.outputs.cache-hit != 'true'
+        id: before
+        uses: actions/cache/restore@v6
+        with: &swift-debug
+          path: desktop/mac/.build
+          key: swift-debug-${{ steps.of.outputs.image }}-${{ hashFiles('desktop/mac/Package.swift', 'desktop/mac/Sources/**') }}
+          restore-keys: swift-debug-${{ steps.of.outputs.image }}-
+      - if: steps.before.outcome == 'success'
+        run: node tools/shell-source-times.mjs
+      - *packages-kept
+      - wait: [pick, webkit]
+      # A machine whose image or Playwright is new: after putting back the Ubuntu archive it may lack (#648), from the
+      # system libraries' packages kept between runs (#679). The first of a job's machines keeps it for the next runs.
+      - if: contains(steps.pick.outputs.browsers, 'webkit') && steps.webkit.outputs.ready != 'true' && runner.os == 'Linux'
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/webkit-debs
-          key: ${{ steps.debs.outputs.key }}
+          key: webkit-debs-${{ steps.of.outputs.webkit }}
           restore-keys: webkit-debs-
-      - if: contains(steps.pick.outputs.browsers, 'webkit')
+      - if: contains(steps.pick.outputs.browsers, 'webkit') && steps.webkit.outputs.ready != 'true'
+        id: install
         run: node tools/install-webkit.mjs
         env:
+          WEBKIT_ARCHIVE: ${{ strategy.job-index == 0 && format('{0}/webkit-installed', runner.temp) || '' }}
           WEBKIT_DEB_CACHE: ${{ runner.temp }}/webkit-debs
-      # A Mac of GitHub's is unlike the one the app is made on in two ways (#754): it is in English, so the words
-      # the system itself says are, and it lacks the PingFang a Mac installs with its system, so Chinese comes
-      # out 1–2% wider than laid out.
-      - &mac-like-ours
-        if: runner.os == 'macOS' && (steps.pick.outputs.ids != '' || inputs.try)
-        run: |
-          defaults write -g AppleLanguages -array zh-Hans-US en-US
-          defaults write -g AppleLocale zh-Hans_US
-          node tools/cloud-pingfang.mjs
-      # The app's window is bigger than the screen a GitHub Mac has (#733).
-      - &screen-for-shell
-        if: runner.os == 'macOS' && contains(steps.pick.outputs.ids || inputs.try, 'shell')
-        run: swift tools/cloud-screen.swift
-      - if: steps.pick.outputs.ids != ''
-        run: node tools/run-native-checks.mjs --only "$NATIVE_IDS" --shard "$NATIVE_SHARE" $NATIVE_RECORD ${NATIVE_LANES:+--lanes $NATIVE_LANES}
+      - wait-all:
+      - if: steps.install.outputs.kept == 'true'
+        background: true
+        uses: actions/cache/save@v6
+        with:
+          path: *browser
+          key: ${{ steps.installed.outputs.cache-primary-key }}
+      - if: steps.pick.outputs.ids != '' && !inputs.try
+        run: node tools/run-native-checks.mjs --only "$NATIVE_IDS" --shard "$NATIVE_SHARE" $NATIVE_ROUND $NATIVE_RECORD ${NATIVE_LANES:+--lanes $NATIVE_LANES}
         env:
+          HICANVAS_ROUND_URL: ${{ steps.round.outputs.url }}
+          HICANVAS_ROUND_TOKEN: ${{ steps.round.outputs.token }}
           NATIVE_IDS: ${{ steps.pick.outputs.ids }}
           NATIVE_SHARE: ${{ matrix.part }}/${{ strategy.job-total }}
           NATIVE_RECORD: ${{ env.NATIVE_MODE == 'record' && '--record .scratch/cloud-records' || '' }}
-      - if: env.NATIVE_MODE == 'record'
+      # A trial's, as many at a time as the round's machines run unless told otherwise, over and over until one fails.
+      - if: inputs.try
+        run: |
+          for i in $(seq "$REPEAT"); do
+            echo "== 第 $i 次（共 $REPEAT 次）"
+            node tools/run-native-checks.mjs --only "$TRY" --lanes "$TRY_LANES" || exit 1
+          done
+        env:
+          TRY: ${{ inputs.try }}
+          REPEAT: ${{ inputs.repeat }}
+          TRY_LANES: ${{ inputs.lanes || (runner.os == 'Linux' && '5' || '2') }}
+      - if: env.NATIVE_MODE == 'record' && steps.pick.outputs.ids != ''
         uses: actions/upload-artifact@v7
         with:
           name: native-records-${{ env.NATIVE_WHERE }}-${{ matrix.part }}
           path: .scratch/cloud-records
           retention-days: 1
           if-no-files-found: error
-      # A port taken all the same, by a connection open before the ports were kept out: say whose (#745).
-      - if: failure() && runner.os == 'Linux'
-        run: |
-          grep -qs EADDRINUSE .scratch/native-checks/*.log || exit 0
-          echo "真机检查要用的端口被占了（EADDRINUSE）。现在占着 43300-43499 的连接和进程："
-          held=$(sudo ss -Htanp '( sport ge :43300 and sport le :43499 )')
-          echo "${held:-（现在已经没有了）}"
-      - if: failure()
+      - if: failure() || inputs.try && always()
         uses: actions/upload-artifact@v7
         with:
-          name: native-${{ env.NATIVE_WHERE }}-${{ matrix.part }}
+          name: ${{ inputs.try && 'try' || format('native-{0}-{1}', env.NATIVE_WHERE, matrix.part) }}
           path: .scratch
           include-hidden-files: true
           retention-days: 5
 
   # GitHub's Macs, for the checks that pass there but not on Linux (#369): their machine
-  # count shares them out, as for Linux; GitHub runs at most five of its Macs at once.
+  # count shares them out, as for Linux; GitHub runs at most five of its Macs at once. A pull
+  # request has only those, a minute for one machine, which leaves the shell four (#884); after
+  # a merge what looks at a Mac's fonts runs here as well, where the change reaches it (#906).
   native-mac:
-    name: 真机检查 Mac ${{ matrix.part }}/4
+    name: 真机检查 Mac ${{ matrix.part }}/${{ strategy.job-total }}
     if: ${{ !inputs.try }}
     runs-on: macos-26
     timeout-minutes: 20
     env:
       NATIVE_WHERE: mac
-      # Two at a time on each: its 3 cores hold them, and one at a time the run would take half as long again (#733).
+      # Two at a time: three took each half as long again, so as long in all, and a step was read too late (#883).
       NATIVE_LANES: '2'
+      HICANVAS_PAGES: *pages
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(github.event_name == 'pull_request' && '[1]' || '[1, 2, 3]') }}
+    steps: *native-steps
+
+  # The checks in the app's own window (#621), by themselves on a Mac: they wait for frames and for
+  # clicks that come in time, and beside another check on the machine they fail now and then (#733).
+  native-shell:
+    name: 真机检查 外壳 ${{ matrix.part }}/4
+    if: ${{ !inputs.try }}
+    runs-on: macos-26
+    timeout-minutes: 12
+    env:
+      NATIVE_WHERE: shell
+      HICANVAS_PAGES: *pages
     strategy:
       fail-fast: false
       matrix:
         part: [1, 2, 3, 4]
     steps: *native-steps
 
-  # The checks in the app's own window (#621), by themselves on a Mac: they wait for frames and for
-  # clicks that come in time, and beside another check on the machine they fail now and then (#733).
-  native-shell:
-    name: 真机检查 外壳 ${{ matrix.part }}/1
+  # Whether a pull request's Swift tests have anything new to say: not when all they run on has passed before (#883),
+  # which saves one of the five Macs. After a merge they run whatever this finds.
+  swift-inputs:
+    name: Swift 外壳改了没有
     if: ${{ !inputs.try }}
-    runs-on: macos-26
-    timeout-minutes: 12
-    env:
-      NATIVE_WHERE: shell
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1]
-    steps: *native-steps
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      number: ${{ steps.of.outputs.number }}
+      passed: ${{ steps.passed.outputs.cache-hit }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: of
+        run: echo "number=$(node tools/swift-inputs.mjs)" >> "$GITHUB_OUTPUT"
+      - if: github.event_name == 'pull_request'
+        id: passed
+        uses: actions/cache/restore@v6
+        with:
+          path: .scratch/swift-passed
+          key: swift-passed-${{ steps.of.outputs.number }}
+          lookup-only: true
 
   # The Swift shell (desktop/mac, ADR 0025): its own tests, with the Mac's Swift and the
   # helper it starts on this Node (the helper loads no installed packages).
   swift-shell:
     name: Swift 外壳
-    if: ${{ !inputs.try }}
+    needs: swift-inputs
+    if: ${{ !inputs.try && needs.swift-inputs.outputs.passed != 'true' }}
     runs-on: macos-26
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - *checkout
+      - *keys
+      - run: node tools/shell-source-times.mjs
+      # After a merge both are built from their start and kept; elsewhere only the files changed since are compiled (#918).
+      - if: github.event_name != 'push'
+        uses: actions/cache/restore@v6
+        with: *swift-debug
+      - if: github.event_name != 'push'
+        uses: actions/cache/restore@v6
+        with: &swift-release
+          path: ${{ runner.temp }}/swift-release
+          key: swift-release-${{ steps.of.outputs.image }}-${{ hashFiles('desktop/mac/Package.swift', 'desktop/mac/Sources/**') }}
+          restore-keys: swift-release-${{ steps.of.outputs.image }}-
+      # At the same time, the release build in a folder of its own: after the tests it took a quarter minute more (#918).
+      # The checks' control port (#621) is in the development build, and none of it in the release build packing ships.
+      - parallel:
+          - run: |
+              swift test --package-path desktop/mac
+              swift build --package-path desktop/mac
+              node tools/shell-control.mjs --present desktop/mac/.build/debug/hiCanvas
+          - run: |
+              swift build -c release --package-path desktop/mac --scratch-path "$RUNNER_TEMP/swift-release"
+              node tools/shell-control.mjs --absent "$RUNNER_TEMP/swift-release/release/hiCanvas"
+      - if: github.event_name != 'pull_request'
+        uses: actions/cache/save@v6
+        with: *swift-debug
+      - if: github.event_name != 'pull_request'
+        uses: actions/cache/save@v6
+        with: *swift-release
+      - run: mkdir -p .scratch && date > .scratch/swift-passed
+      - uses: actions/cache/save@v6
         with:
-          node-version: '24'
-      - run: swift test --package-path desktop/mac
-      # The checks' control port (#621): in the development build, and none of it in the release build packing ships.
-      - run: swift build --package-path desktop/mac && node tools/shell-control.mjs --present desktop/mac/.build/debug/hiCanvas
-      - run: swift build -c release --package-path desktop/mac && node tools/shell-control.mjs --absent desktop/mac/.build/release/hiCanvas
+          path: .scratch/swift-passed
+          key: swift-passed-${{ needs.swift-inputs.outputs.number }}
 
-  # One machine for the checks named by hand (#345): to move the Mac's checks to the cloud
-  # one by one, or to chase one that fails now and then. The rest of the run is left out.
+  # One machine for the checks named by hand (#345), to chase one that fails now and then, set up as the
+  # round's own machines are. The rest of the run is left out.
   try:
     name: 试跑 ${{ inputs.try }}（${{ inputs.runner }}）
     if: ${{ inputs.try }}
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 60
-    steps:
-      # The previews the checks start listen on fixed ports from 43300 up. Linux picks the port of an
-      # outgoing connection from a range that holds them, and one so taken keeps a check from starting
-      # (#745): keep them out, before anything here opens a connection.
-      - if: runner.os == 'Linux'
-        run: |
-          cat /proc/sys/net/ipv4/ip_local_port_range
-          sudo sysctl -w net.ipv4.ip_local_reserved_ports=43300-43499
-      - uses: actions/checkout@v7
-      - run: mkdir -p .scratch && jq 'del(.version, .packages[""].version)' package-lock.json > .scratch/npm-cache-key.json
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-      - uses: actions/cache/restore@v6
-        id: modules
-        with:
-          path: node_modules
-          key: modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.scratch/npm-cache-key.json') }}
-      - if: steps.modules.outputs.cache-hit != 'true'
-        run: npm ci --ignore-scripts --no-audit --no-fund
-      - if: runner.os == 'Linux'
-        id: debs
-        run: echo "key=webkit-debs-$ImageOS-$ImageVersion-$(node -p "require('./node_modules/playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
-      - if: runner.os == 'Linux'
-        uses: actions/cache@v6
-        with:
-          path: ${{ runner.temp }}/webkit-debs
-          key: ${{ steps.debs.outputs.key }}
-          restore-keys: webkit-debs-
-      - run: |
-          if node tools/run-native-checks.mjs --only "$TRY" --browsers | grep -qw webkit; then
-            node tools/install-webkit.mjs
-          fi
-        env:
-          TRY: ${{ inputs.try }}
-          WEBKIT_DEB_CACHE: ${{ runner.temp }}/webkit-debs
-      - *mac-like-ours
-      - *screen-for-shell
-      - run: |
-          for i in $(seq "$REPEAT"); do
-            echo "== 第 $i 次（共 $REPEAT 次）"
-            node tools/run-native-checks.mjs --only "$TRY" ${NATIVE_LANES:+--lanes $NATIVE_LANES} || exit 1
-          done
-        env:
-          TRY: ${{ inputs.try }}
-          REPEAT: ${{ inputs.repeat }}
-          # On a Mac as the Mac jobs run them, two at a time.
-          NATIVE_LANES: ${{ runner.os == 'macOS' && '2' || '' }}
-      # A port taken all the same, by a connection open before the ports were kept out: say whose (#745).
-      - if: failure() && runner.os == 'Linux'
-        run: |
-          grep -qs EADDRINUSE .scratch/native-checks/*.log || exit 0
-          echo "真机检查要用的端口被占了（EADDRINUSE）。现在占着 43300-43499 的连接和进程："
-          held=$(sudo ss -Htanp '( sport ge :43300 and sport le :43499 )')
-          echo "${held:-（现在已经没有了）}"
-      - if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: try
-          path: .scratch
-          include-hidden-files: true
-          retention-days: 5
+    env:
+      HICANVAS_PAGES: *pages
+    steps: *native-steps
 
   # Main's records put together, kept in the cache for the pull requests, and how often each
   # check retried a screenshot over main's last runs (tools/cloud-records.mjs).
@@ -403,7 +455,7 @@ jobs:
   # Main's run failing opens an issue that stops other merges; passing again closes it.
   alarm:
     name: main 兜底
-    needs: [guard, rules, tests, native, native-mac, native-shell, swift-shell, records]
+    needs: [rules, native, native-mac, native-shell, swift-inputs, swift-shell, records]
     if: always() && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 3

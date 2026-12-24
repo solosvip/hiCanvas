@@ -1,0 +1,75 @@
+{
+  "groups": [
+    {
+      "why": "Linux 上的字和 Mac 不是同一套，字宽、行高不同：位置和大小差 1 像素以内",
+      "batch": true,
+      "both": {
+        "/ai/chosen/fields/0/input/box/0": 39.875,
+        "/ai/chosen/fields/0/input/box/2": 49.125,
+        "/ai/chosen/fields/0/letter/box/2": 11.875,
+        "/ai/chosen/fields/1/input/box/0": 167.0313,
+        "/ai/chosen/fields/1/input/box/2": 51.9688,
+        "/ai/chosen/fields/1/letter/box/2": 9.0313,
+        "/ai/chosen/presets/1/label/box/0": 110.3438,
+        "/ai/chosen/presets/1/label/box/2": 19.3125,
+        "/ai/chosen/presets/2/label/box/0": 186.3438,
+        "/ai/chosen/presets/2/label/box/2": 19.3125,
+        "/ai/chosen/presets/4/label/box/0": 110.3438,
+        "/ai/chosen/presets/4/label/box/2": 19.3125,
+        "/ai/chosen/presets/5/label/box/0": 182.5156,
+        "/ai/chosen/presets/6/label/box/0": 30.5156,
+        "/ai/escaped/0/0/input/box/0": 39.875,
+        "/ai/escaped/0/0/input/box/2": 49.125,
+        "/ai/escaped/0/0/letter/box/2": 11.875,
+        "/ai/escaped/0/1/input/box/0": 167.0313,
+        "/ai/escaped/0/1/input/box/2": 51.9688,
+        "/ai/escaped/0/1/letter/box/2": 9.0313,
+        "/ai/focused/0/0/input/box/0": 39.875,
+        "/ai/focused/0/0/input/box/2": 49.125,
+        "/ai/focused/0/0/letter/box/2": 11.875,
+        "/ai/focused/0/1/input/box/0": 167.0313,
+        "/ai/focused/0/1/input/box/2": 51.9688,
+        "/ai/focused/0/1/letter/box/2": 9.0313,
+        "/ai/presetHover/label/box/0": 110.3438,
+        "/ai/presetHover/label/box/2": 19.3125,
+        "/ai/rest/fields/0/input/box/0": 39.875,
+        "/ai/rest/fields/0/input/box/2": 49.125,
+        "/ai/rest/fields/0/letter/box/2": 11.875,
+        "/ai/rest/fields/1/input/box/0": 167.0313,
+        "/ai/rest/fields/1/input/box/2": 51.9688,
+        "/ai/rest/fields/1/letter/box/2": 9.0313,
+        "/ai/rest/presets/1/label/box/0": 110.3438,
+        "/ai/rest/presets/1/label/box/2": 19.3125,
+        "/ai/rest/presets/2/label/box/0": 186.3438,
+        "/ai/rest/presets/2/label/box/2": 19.3125,
+        "/ai/rest/presets/4/label/box/0": 110.3438,
+        "/ai/rest/presets/4/label/box/2": 19.3125,
+        "/ai/rest/presets/5/label/box/0": 182.5156,
+        "/ai/rest/presets/6/label/box/0": 30.5156,
+        "/hover/fill/1/point/0": 15,
+        "/hover/swatch/1/point/0": 15
+      }
+    },
+    {
+      "why": "Linux 上的字和 Mac 不是同一套，字宽、行高不同：跟着一整行字或好几行字走的位置和大小",
+      "both": {
+        "/ai/chosen/presets/0/label/box/0": 34.3438,
+        "/ai/chosen/presets/0/label/box/2": 19.3125,
+        "/ai/chosen/presets/5/label/box/2": 26.9531,
+        "/ai/chosen/presets/6/label/box/2": 26.9531,
+        "/ai/rest/presets/0/label/box/0": 34.3438,
+        "/ai/rest/presets/0/label/box/2": 19.3125,
+        "/ai/rest/presets/5/label/box/2": 26.9531,
+        "/ai/rest/presets/6/label/box/2": 26.9531
+      }
+    },
+    {
+      "why": "Linux 的 WebKit 不认苹果的系统字样，样式表里只给苹果的那一段不生效：文字的渲染方式和旧版一样（#708）",
+      "both": {
+        "/pickers/geo/4/words/text-rendering": "〈和旧版一样〉",
+        "/pickers/kind/4/words/text-rendering": "〈和旧版一样〉",
+        "/pickers/spline/4/words/text-rendering": "〈和旧版一样〉"
+      }
+    }
+  ]
+}

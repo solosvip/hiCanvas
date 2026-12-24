@@ -18,7 +18,6 @@ export const addresses = [
   'https://example.com/watch?v=dQw4w9WgXcQ&t=42s', 'https://xn--fiqs8s.example/路径/页面', 'www.example.com/no-scheme/path',
 ]
 export const fonts = ['draw', 'sans', 'serif', 'mono']
-export const kinds = ['note', 'text', 'geo', 'arrow']
 
 const commands = [
   { type: 'create_shape', id: 'shape:note', shapeType: 'note', x: 60, y: 60, text: 'x' },
@@ -88,10 +87,10 @@ export async function openUrlWrapBoard() {
 }
 
 // Every address, in every kind of label and font: where the box's lines are not the board's.
-export async function compareUrlLines() {
+export async function compareUrlLines(kind) {
   const board = await openUrlWrapBoard(), differing = []
   let total = 0, wrapped = 0
-  for (const kind of kinds) for (const font of fonts) for (const [i, address] of addresses.entries()) {
+  for (const font of fonts) for (const [i, address] of addresses.entries()) {
     await board.edit(kind, address, { font, link: i % 2 === 1 })
     const drawn = board.modelLines(), edited = board.editorLines()
     total++

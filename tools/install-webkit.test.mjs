@@ -1,7 +1,12 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { archiveSource, codenameOf, hasUbuntuArchive, newDebs, playwrightArgs, unusedSources } from './install-webkit.mjs'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
+import { allThere, archiveSource, codenameOf, hasUbuntuArchive, installedFiles, newDebs, playwrightArgs, putBack, unusedSources } from './install-webkit.mjs'
 
 // Trimmed `apt-cache policy` from two machines of the same cloud run (#648): one that installed
 // WebKit, and one that had only Microsoft's source and found no library.
@@ -100,4 +105,67 @@ test('Microsoft\'s own sources are put aside before apt reads them; Ubuntu\'s an
   ]
   assert.deepEqual(unusedSources(files), ['microsoft-prod.list', 'azure-cli.sources'])
   assert.deepEqual(unusedSources([]), [])
+})
+
+test('the archive holds what installing wrote, links and folders too, whatever date a file has, but nothing never opened (#883, #918)', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'hicanvas-installed-')), at = name => join(folder, name)
+  try {
+    for (const dir of ['usr', 'usr/lib', 'usr/local', 'browser', 'browser/minibrowser-gtk', 'elsewhere']) mkdirSync(at(dir))
+    writeFileSync(at('usr/lib/old.so'), 'old')
+    writeFileSync(at('usr/lib/upgraded.so'), 'first')
+    await wait(50)
+    writeFileSync(at('before'), '')
+    await wait(50)
+    writeFileSync(at('usr/lib/libgtk.so.1.2'), 'new')
+    // dpkg keeps the date in the package, here long before the machine started.
+    utimesSync(at('usr/lib/libgtk.so.1.2'), new Date('2026-01-02'), new Date('2026-01-02'))
+    symlinkSync('libgtk.so.1.2', at('usr/lib/libgtk.so'))
+    writeFileSync(at('usr/lib/upgraded.so'), 'second')
+    writeFileSync(at('browser/MiniBrowser'), 'new')
+    writeFileSync(at('elsewhere/log'), 'new')
+    writeFileSync(at('usr/local/tool'), 'new')
+    writeFileSync(at('usr/lib/libdnnl.so.3'), 'new')
+    writeFileSync(at('browser/minibrowser-gtk/MiniBrowser'), 'new')
+    const never = [at('usr/local'), '*/minibrowser-gtk', at('usr/lib/libdnnl.so*')]
+    const found = execFileSync('find', installedFiles(at('before'), [at('usr'), at('browser')], never), { encoding: 'utf8' })
+    const names = found.split('\0').filter(Boolean).map(name => name.slice(folder.length + 1))
+    assert.deepEqual(names.sort(), ['browser', 'browser/MiniBrowser', 'usr/lib', 'usr/lib/libgtk.so', 'usr/lib/libgtk.so.1.2', 'usr/lib/upgraded.so'])
+  } finally { rmSync(folder, { recursive: true, force: true }) }
+})
+
+test('what was kept counts only when all the browser needs is there: missing, broken or lacking something, everything is installed (#906, #918)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hicanvas-kept-')), asked = [], whole = ({ linux }) => asked.push(linux) > 0, unpack = file => asked.push(file)
+  try {
+    assert.equal(putBack({ linux: true, dir: undefined, unpack, whole }), false)
+    assert.equal(putBack({ linux: true, dir, unpack, whole }), false)
+    assert.deepEqual(asked, [])
+    writeFileSync(join(dir, 'webkit.tar.zst'), 'kept')
+    assert.equal(putBack({ linux: true, dir, unpack, whole }), true)
+    assert.deepEqual(asked, [join(dir, 'webkit.tar.zst'), true])
+    assert.equal(putBack({ linux: true, dir, unpack, whole: () => false }), false)
+    assert.equal(putBack({ linux: true, dir, unpack() { throw new Error('cut short') }, whole }), false)
+    // A Mac has nothing to unpack: the cache puts the browser's folder where it is looked for.
+    assert.equal(putBack({ linux: false, unpack() { throw new Error('nothing to unpack') }, whole }), true)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('the browser is all there when its folder is whole and, on Linux, the loader finds every library it is linked with (#918)', () => {
+  const cache = mkdtempSync(join(tmpdir(), 'hicanvas-browser-')), browser = join(cache, 'webkit-2388'), own = join(browser, 'minibrowser-wpe')
+  const lines = 'libbacktrace.so.0 => /browser/sys/lib/libbacktrace.so.0 (0x1)\nlibwoff2dec.so.1 => ', asked = []
+  const loader = found => (...given) => { asked.push(given); return found }
+  const all = loader(`${lines}/usr/lib/libwoff2dec.so.1 (0x2)\n`)
+  try {
+    assert.equal(allThere({ linux: false, cache: join(cache, 'none') }), false)
+    mkdirSync(join(own, 'lib'), { recursive: true })
+    assert.equal(allThere({ linux: false, cache }), false, 'Playwright had not finished with it')
+    writeFileSync(join(browser, 'INSTALLATION_COMPLETE'), '')
+    assert.equal(allThere({ linux: false, cache }), true)
+    assert.equal(allThere({ linux: true, cache, loader: all }), false, 'the browser itself is missing')
+    writeFileSync(join(own, 'lib/libWPEWebKit-2.0.so.1'), '')
+    assert.deepEqual(asked, [])
+    assert.equal(allThere({ linux: true, cache, loader: all }), true)
+    assert.deepEqual(asked, [[join(own, 'lib/libWPEWebKit-2.0.so.1'), `${join(own, 'lib')}:${join(own, 'sys/lib')}`]])
+    assert.equal(allThere({ linux: true, cache, loader: loader(`${lines}not found\n`) }), false)
+    assert.equal(allThere({ linux: true, cache, loader: loader('') }), false, 'the loader said nothing')
+  } finally { rmSync(cache, { recursive: true, force: true }) }
 })

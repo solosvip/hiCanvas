@@ -1,0 +1,28 @@
+{
+  "groups": [
+    {
+      "why": "Linux 上的字和 Mac 不是同一套，字宽、行高不同：位置和大小差 1 像素以内",
+      "batch": true,
+      "both": {
+        "/lockHovered/1/point/0": 14.5,
+        "/selectHint/0/at/0": -10,
+        "/selectHint/0/point/0": 19
+      },
+      "light": {
+        "/open/hovered/1/at/0": -13,
+        "/open/hovered/1/point/0": 16.5
+      }
+    },
+    {
+      "why": "Linux 上的字和 Mac 不是同一套，字宽、行高不同：跟着一整行字或好几行字走的位置和大小",
+      "both": {
+        "/lockHovered/1/at/0": -39,
+        "/lockHovered/1/at/2": 117.0781,
+        "/selectHint/0/at/2": 67.8438
+      },
+      "light": {
+        "/open/hovered/1/at/2": 68.6094
+      }
+    }
+  ]
+}

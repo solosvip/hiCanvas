@@ -26,6 +26,19 @@ import Testing
     #expect(PageBridge.allowed(ownWindow: true, mainFrame: true, scheme: "http", host: "[::1]", port: 0, service: URL(string: "http://[::1]")!))
   }
 
+  @Test func theShellAsksOnlyWhatThePageAsks() {
+    let said: [String: Any] = ["message": "正在导出，现在离开会中断。仍要离开？", "leave": "离开", "stay": "取消"]
+    let question = LeaveQuestion(said)
+    #expect(question?.message == "正在导出，现在离开会中断。仍要离开？")
+    #expect(question?.leave == "离开")
+    #expect(question?.stay == "取消")
+    // Saved with nothing to ask (null comes over as NSNull), no guard on the page, or half an answer: no box.
+    #expect(LeaveQuestion(nil) == nil)
+    #expect(LeaveQuestion(NSNull()) == nil)
+    #expect(LeaveQuestion(true) == nil)
+    #expect(LeaveQuestion(["message": "正在导出", "leave": "离开"]) == nil)
+  }
+
   @Test func eachCallAsksTheHelperWhatElectronsShellDid() {
     #expect(PageBridge.calls["skillStatus"] == .init(method: "skill.status", sendsValue: false))
     #expect(PageBridge.calls["chooseSkillDirectory"] == .init(method: "skill.choose", sendsValue: false))
@@ -33,10 +46,11 @@ import Testing
     #expect(PageBridge.calls["setLanguage"] == .init(method: "language", sendsValue: true))
     #expect(PageBridge.calls["paste"] == .init(method: "paste", sendsValue: false, byShell: true))
     #expect(PageBridge.calls["print"] == .init(method: "print", sendsValue: true, byShell: true))
-    #expect(PageBridge.calls.filter(\.value.byShell).map(\.key).sorted() == ["paste", "print"])
+    #expect(PageBridge.calls["asPressed"] == .init(method: "asPressed", sendsValue: false, byShell: true))
+    #expect(PageBridge.calls.filter(\.value.byShell).map(\.key).sorted() == ["asPressed", "paste", "print"])
     #expect(PageBridge.calls["constructor"] == nil)
     let script = PageBridge.script(systemLanguages: ["zh-Hans-CN", "en-\"x"])
-    for name in ["systemLanguages", "skillStatus", "chooseSkillDirectory", "copySkillPrompt", "setLanguage", "paste", "print", "Object.freeze"] {
+    for name in ["systemLanguages", "skillStatus", "chooseSkillDirectory", "copySkillPrompt", "setLanguage", "paste", "asPressed", "print", "Object.freeze"] {
       #expect(script.contains(name))
     }
     #expect(script.contains(#"["zh-Hans-CN","en-\"x"]"#))

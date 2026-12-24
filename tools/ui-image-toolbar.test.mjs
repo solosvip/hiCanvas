@@ -25,9 +25,11 @@ async function setup(snapshot = createImageGallery().snapshot) {
     await input({ type: 'pointer_down', point: { x, y }, button: 0, buttons: 1, ...extra })
     await input({ type: 'pointer_up', point: { x, y }, button: 0, buttons: 0, ...extra })
   }
-  const draw = () => renderToStaticMarkup(h(UiRoot, { theme: 'light' }, h(MediaToolbar, { interaction, media: {}, onError() {} })))
+  const draw = (media = quiet) => renderToStaticMarkup(h(UiRoot, { theme: 'light' }, h(MediaToolbar, { interaction, media, onError() {} })))
   return { session, interaction, click, draw, close: () => { interaction.dispose(); session.dispose() } }
 }
+// What the host hands the toolbar: its exports, none of them under way (export-jobs.js, #907).
+const quiet = { exports: { of: () => null } }
 // What is drawn with no toolbar.
 const none = '<div class="ui-root" data-canvas-theme="light"></div>'
 const ids = markup => [...markup.matchAll(/data-testid="([^"]+)"/g)].map(([, id]) => id)
@@ -144,6 +146,32 @@ test('选中生成的网页或影片：「AI 网页工具栏」「AI 影片工�
   } finally { f.close() }
 })
 
+// #907: the export is the host's; its button only says how it goes.
+test('导出按钮照宿主记的说：正在导出（点不了）、影片渲染到几成、导出完成、失败和原因', async () => {
+  const film = { type: 'create_shape', id: 'shape:film', shapeType: 'embed', x: 100, y: 600, props: { w: 300, h: 200, url: 'data:text/html,<p>a</p>' },
+    meta: { cowartHtmlDraft: true, cowartFilm: true } }
+  const { snapshot } = executeCanvasCommands(createImageGallery().snapshot, [film])
+  const f = await setup(snapshot), asked = []
+  let job = null
+  const bar = () => f.draw({ exports: { of: id => (asked.push(id), job) } })
+  const button = markup => markup.match(/<button[^>]*data-testid="tool.cowart-export-html-shape:film"[^>]*>.*?<\/button>/)[0]
+  const name = markup => button(markup).match(/<span class="ui-export-name">([^<]*)<\/span>/)[1]
+  try {
+    await f.click(250, 700)
+    job = { status: 'sending', progress: null }
+    assert.deepEqual([name(bar()), /data-status="sending"/.test(button(bar())), /disabled=""/.test(button(bar()))], ['正在导出', true, true])
+    assert.equal(asked[0], 'shape:film')
+    job = { status: 'sending', progress: 0.456 }
+    assert.equal(name(bar()), '正在渲染影片 46%')
+    job = { status: 'sent', online: [] }
+    assert.match(button(bar()), /aria-label="导出完成"/)
+    job = { status: 'error', failure: new Error('磁盘满了') }
+    assert.match(bar(), /<div class="ui-export-failure" role="alert">磁盘满了<\/div>/)
+    job = { status: 'error', failure: null }
+    assert.match(bar(), /role="alert">导出失败，请重试<\/div>/)
+  } finally { f.close() }
+})
+
 // #443 part 5: a slide set's toolbar, with 导出 (its own test id, as the old one's), greyed while the set
 // has no pages; a locked set's too. 演示幻灯片 (#447) after it, there with no pages too, opening its show.
 test('选中 AI 幻灯片：工具栏上「导出」（开菜单）「演示幻灯片」「按标注修改」，测试编号同旧版；没有页时导出变灰、没有按标注修改；锁着的也有', async () => {
@@ -220,7 +248,7 @@ test('界面语言是英文时，图片工具条的名字和按钮都是英文�
   const f = await setup()
   try {
     await f.click(220, 210)
-    const bar = drawInEnglish(f.interaction, h(UiRoot, { theme: 'light' }, h(MediaToolbar, { interaction: f.interaction, media: {}, onError() {} })))
+    const bar = drawInEnglish(f.interaction, h(UiRoot, { theme: 'light' }, h(MediaToolbar, { interaction: f.interaction, media: quiet, onError() {} })))
     noChinese(bar)
     assert.match(bar, /role="toolbar" aria-label="Image"/)
     for (const name of ['Replace', 'Crop', 'Download Original', 'Alt Text', 'Edit by Annotations']) {
@@ -230,7 +258,7 @@ test('界面语言是英文时，图片工具条的名字和按钮都是英文�
 })
 
 test('界面语言是英文时，裁剪、替代文本、视频、网页、影片、幻灯片的工具条也都是英文，没有一个中文字（#538）', async () => {
-  const english = f => drawInEnglish(f.interaction, h(UiRoot, { theme: 'light' }, h(MediaToolbar, { interaction: f.interaction, media: {}, onError() {} })))
+  const english = f => drawInEnglish(f.interaction, h(UiRoot, { theme: 'light' }, h(MediaToolbar, { interaction: f.interaction, media: quiet, onError() {} })))
   const image = await setup()
   try {
     await image.click(220, 210)

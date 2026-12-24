@@ -181,10 +181,14 @@ test('线条也有轮廓；对方动了，箭头自己的记录没变也重算�
 
 test('选择框、裁剪框不画在页面元素上，只有裁剪时的原图在；轮廓不占页面元素；框选一像素', () => {
   const bounds = { x: 0, y: 0, w: 60, h: 40 }, show = (...items) => renderToStaticMarkup(h(CanvasOverlays, { camera: atom('camera', at(0, 0, 2)), overlays: atom('items', checkedOverlays(items)) }))
-  assert.doesNotMatch(show({ kind: 'selection', bounds }), /data-overlay-stroke/); assert.equal((show({ kind: 'outline', ids: ['shape:a'], groups: [{ ...bounds, rotation: 0 }] }).match(/<div/g) || []).length, 1)
+  assert.doesNotMatch(show({ kind: 'selection', bounds }), /data-overlay-kind/)
+  assert.equal((show({ kind: 'outline', ids: ['shape:a'], groups: [{ ...bounds, rotation: 0 }] }).match(/<div/g) || []).length, 1)
   const crop = show({ kind: 'crop', id: 'shape:a', bounds: { ...bounds, x: 5, y: 6 }, rotation: .5, handles: [{ id: 'top_left', kind: 'resize', corner: true, x: 0, y: 0 }], image: { src: 'data:image/png;base64,AA', x: 0, y: 0, w: 60, h: 40 } }), marquee = show({ kind: 'marquee', bounds })
-  assert.match(crop, /<div data-overlay-kind="crop" data-overlay-id="shape:a" style="[^"]*width:60px;height:40px;transform:translate3d\(5px,6px,0\) rotate\(0\.5rad\)"><img [^>]*width="60" height="40"[^>]*\/><\/div>/); assert.doesNotMatch(crop, /data-overlay-stroke|background-color/)
-  assert.match(marquee, /data-overlay-stroke="top" style="[^"]*height:var\(--spacing-overlay-brush-stroke\);[^"]*background-color:var\(--color-overlay-brush-stroke\);transform:scaleY\(0\.5\)/); assert.match(marquee, /data-overlay-kind="marquee" style="[^"]*width:60px;height:40px;[^"]*background-color:var\(--color-overlay-brush-fill\)"/)
+  assert.match(crop, new RegExp('<div data-overlay-kind="crop" data-overlay-id="shape:a" style="[^"]*width:120px;height:80px;'
+    + 'transform:translate\\(10px,12px\\) rotate\\(0\\.5rad\\)"><img [^>]*width:120px;height:80px[^>]*/></div>'))
+  assert.doesNotMatch(crop, /outline|background-color/)
+  assert.match(marquee, new RegExp('data-overlay-kind="marquee" style="[^"]*width:120px;height:80px;[^"]*background-color:var\\(--color-overlay-brush-fill\\);'
+    + 'outline:var\\(--spacing-overlay-brush-stroke\\) solid var\\(--color-overlay-brush-stroke\\)'))
 })
 
 test('只有自己、父级或走线变了的对象才重算；取消选择的不留着', () => {

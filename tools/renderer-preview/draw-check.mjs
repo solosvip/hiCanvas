@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startInteractionPreview } from './service.mjs'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
 
 // Drawing with the mouse, the keys and a pen with its pressure, in WebKit (#622).
 const root = fileURLToPath(new URL('../../', import.meta.url)), output = join(root, '.scratch/draw-smoke')

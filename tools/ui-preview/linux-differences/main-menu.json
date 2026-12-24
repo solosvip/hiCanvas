@@ -1,0 +1,19 @@
+{
+  "groups": [
+    {
+      "why": "Linux 上的字和 Mac 不是同一套，字宽、行高不同：位置和大小差 1 像素以内",
+      "batch": true,
+      "both": {
+        "/empty/edit-button/rows/1/11": 11.9999,
+        "/empty/edit-button/width": 118,
+        "/empty/top/width": 142,
+        "/locked/rows/1/11": 11.9999,
+        "/locked/width": 118,
+        "/none/edit-button > copy-as-button/width": 108.7344,
+        "/none/edit-button/rows/1/11": 11.9999,
+        "/none/edit-button/width": 118,
+        "/none/top/width": 142
+      }
+    }
+  ]
+}

@@ -3,10 +3,11 @@ import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createServer } from 'vite'
-import { previewCacheDir } from './native-lane.mjs'
+import { startAppPage } from '../page-server.mjs'
 import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
+import { partFolder, stages } from './native-part.mjs'
 import { pagePicturesSteps } from './page-pictures-steps.mjs'
+import { pageSharpSteps } from './page-sharp-steps.mjs'
 import { pageSourceSteps } from './page-source-steps.mjs'
 import { pageWordsSteps } from './page-words-steps.mjs'
 
@@ -17,7 +18,8 @@ import { pageWordsSteps } from './page-words-steps.mjs'
 // reaches a message film too. The page is served as `npm run dev` serves it. Also what the content host
 // puts before a generated page to show it (#774), a page's pictures (page-pictures-steps.mjs), and what is
 // saved once its words are edited (page-source-steps.mjs on the board, page-words-steps.mjs page by page).
-const root = fileURLToPath(new URL('../../', import.meta.url)), base = join(root, '.scratch/content-channel-check')
+// Each part makes a board of its own, so the machines that share the check take them in turn (native-part.mjs).
+const root = fileURLToPath(new URL('../../', import.meta.url)), base = partFolder(join(root, '.scratch/content-channel-check'))
 const port = Number(process.env.HICANVAS_CHANNEL_PORT || 43467)
 await mkdir(base, { recursive: true })
 const output = await mkdtemp(join(base, 'run-'))
@@ -47,14 +49,9 @@ addEventListener('message',event=>{
   status()});
 setInterval(()=>{if(playing)status()},100);status();`),
 }
-const server = await createServer({
-  root, configFile: join(root, 'vite.config.js'), cacheDir: previewCacheDir(root, 'channel'), logLevel: 'warn',
-  server: { port, strictPort: true, hmr: false, watch: null },
-})
+const server = await startAppPage({ root, port }), { url } = server, stage = stages('content-channel')
 let browser
 try {
-  await server.listen()
-  const url = `http://127.0.0.1:${port}`
   const api = async (path, body) => {
     const headers = { 'x-hicanvas-client': '1', 'content-type': 'application/json' }
     const answer = await fetch(url + path, { method: body ? 'POST' : 'GET', headers, body: body && JSON.stringify(body) })
@@ -64,6 +61,7 @@ try {
   const { contentHost } = await api('/api/health')
   browser = await launchWebKit()
   for (const [kind, htmlContent] of Object.entries(films)) {
+    if (!stage(`影片通道 ${kind}`)) continue
     const { conversation } = await api('/api/conversations/open', { createNew: true, title: `合成影片通道检查 ${kind}` })
     const board = `?conversation=${conversation.id}`, { revision } = await api(`/api/canvas${board}`)
     const { shapeId } = await api(`/api/canvas/html${board}`, {
@@ -120,7 +118,7 @@ try {
   // #774: a page that states no language, with a bare button, is shown as the old kernel showed it (lang,
   // font, the button's size: what the content host puts before it), and what is saved back once its words
   // are edited carries none of that.
-  {
+  if (stage('没写语言的网页')) {
     const { conversation } = await api('/api/conversations/open', { createNew: true, title: '默认字体检查' })
     const board = `?conversation=${conversation.id}`, { revision } = await api(`/api/canvas${board}`)
     const htmlContent = '<!doctype html><html><head><meta charset="utf-8"><title>默认字体</title></head>'
@@ -180,10 +178,11 @@ try {
       assert.deepEqual(english, { lang: '', family: false, button: '13.3333px' }, '英文界面下不该给网页加中文')
     } finally { await opened.close() }
   }
-  await pagePicturesSteps({ api, url, browser })
-  await pageSourceSteps({ api, url, browser })
-  await pageWordsSteps({ browser })
-  console.log(JSON.stringify({ output, films: Object.keys(films) }))
+  if (stage('网页里的图片')) await pagePicturesSteps({ api, url, browser })
+  if (stage('放大时的网页')) await pageSharpSteps({ api, url, browser })
+  if (stage('改字存回画板上')) await pageSourceSteps({ api, url, browser })
+  if (stage('改字小网页')) await pageWordsSteps({ browser })
+  console.log(JSON.stringify({ output, ...stage.done() }))
 } finally {
   await browser?.close()
   await server.close()

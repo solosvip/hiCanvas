@@ -3,7 +3,7 @@ import { canvasHandleMetrics } from '../../src/new-editor/handle-metrics.js'
 import { drawInteraction } from '../../src/new-editor/draw-interaction.js'
 import { react } from '@tldraw/state'
 import { createEditorSession, createCanvasInteraction, canvasToolRegistry } from '../../engine/index.js'
-import { mountCanvasRenderer, prepareCanvasFonts, loadGeneratedFrame, measureFrameTitle } from '../../renderer/index.js'
+import { mountCanvasRenderer, prepareCanvasFonts, checkTextCalibration, loadGeneratedFrame, measureFrameTitle } from '../../renderer/index.js'
 import { createGallery } from './gallery.js'
 import { createConnectionGallery } from './arrow-gallery.js'
 import { createStrokeGallery, addStrokeLoad } from './stroke-fixtures.js'
@@ -65,6 +65,8 @@ const visibleRuntimeError = () => { const error = session?.state.get().lastError
 const disposers = []
 const cleanup = () => { clearTimeout(cameraTimer); for (const dispose of disposers.splice(0).reverse()) { try { dispose() } catch { /* Continue releasing remaining preview resources. */ } } }
 const host = document.querySelector('#canvas'), status = document.querySelector('#status')
+// Only whether it is drawn: a wait that used getState for it read the whole board each time it asked (#918).
+const readiness = () => ({ ready, error: failure, lastError: interaction?.state.get().lastError || visibleRuntimeError() || null })
 const getState = () => {
   const state = interaction?.state.get()
   return Object.freeze({ ready, error: failure, count: metadata?.count || 0, counts: metadata ? Object.freeze({ ...metadata.counts }) : null, camera: state ? { ...state.camera } : null,
@@ -87,18 +89,21 @@ const getState = () => {
     minimap: state?.minimap ? structuredClone(state.minimap) : null,
     overlays: state ? structuredClone(state.overlays) : [], snapshotReads, renderedShapes: host.querySelectorAll('[data-shape-id]').length, imageCount: host.querySelectorAll('img').length, decodedImages })
 }
-Object.defineProperty(window, '__HICANVAS_RENDERER_PREVIEW__', { value: Object.freeze({ getState, getCamera: () => controls?.getCamera() || null,
+Object.defineProperty(window, '__HICANVAS_RENDERER_PREVIEW__', { value: Object.freeze({ getState, readiness, getCamera: () => controls?.getCamera() || null,
   resetCamera: (camera, { clearSelection = false } = {}) => {
   if (!controls) throw new Error('预览尚未挂载。')
   controls.resetCamera(camera)
   if (clearSelection) interaction.select('clear')
 }, setStyles: patch => interaction.setStyles(patch) }), writable: false, configurable: false })
 
+async function logFontWarning(diagnostic) {
+  const headers = { 'content-type': 'application/json', 'x-hicanvas-client': '1' }
+  const response = await fetch('/__renderer_font_warning', { method: 'POST', headers, body: JSON.stringify(diagnostic) })
+  if (!response.ok) throw new Error('本机校准日志写入失败。')
+}
+
 try {
-  await prepareCanvasFonts(document, { onWarning: async diagnostic => {
-    const response = await fetch('/__renderer_font_warning', { method: 'POST', headers: { 'content-type': 'application/json', 'x-hicanvas-client': '1' }, body: JSON.stringify(diagnostic) })
-    if (!response.ok) throw new Error('本机校准日志写入失败。')
-  } })
+  await prepareCanvasFonts(document)
   const params = new URLSearchParams(location.search), gallery = params.get('gallery')
   if (['videos', 'image-import', 'bookmark-media'].includes(gallery)) { const response = await fetch(`/__renderer_fixture?gallery=${gallery}`); if (!response.ok) throw new Error('媒体夹具不可用。'); metadata = await response.json() }
   else if (gallery === 'flatten') { const response = await fetch(`/__renderer_fixture?gallery=flatten&case=${encodeURIComponent(params.get('case') || 'static')}`); if (!response.ok) throw new Error('扁平化夹具不可用。'); metadata = await response.json() }
@@ -288,4 +293,6 @@ try {
   if (getState().renderedShapes !== metadata.count) throw new Error('渲染元素数量与合成快照不一致。')
   ready = true
   status.textContent = instructions
+  // For a person's preview, whose fonts are this computer's; a check's page, bundled (page-bundle.mjs), goes without.
+  if (import.meta.hot) void checkTextCalibration(document, { onWarning: logFontWarning })
 } catch (error) { cleanup(); failure = error.message; status.textContent = `预览失败：${failure}` }

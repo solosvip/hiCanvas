@@ -141,27 +141,33 @@ test('内容实例的释放请求或响应体卡住也有期限，原始输出�
   const snapshot = executeCanvasCommands(createCanvasSnapshot(), [{ type: 'create_shape', shapeType: 'embed', id: 'shape:page', props: { url: 'data:text/html,synthetic' }, meta: { cowartHtmlDraft: true } }]).snapshot
   const previousFetch = globalThis.fetch, previousLocation = globalThis.location
   globalThis.location = { origin: 'http://127.0.0.1:43300', search: '' }
-  try {
-    for (const stuck of ['headers', 'body']) {
-      let releaseSignal, aborted = false, timer
-      globalThis.fetch = async (url, init = {}) => {
-        if (url.startsWith('data:')) return new Response('synthetic')
-        if (url === '/api/health') return Response.json({ contentHost: { port: 12345 } })
-        if (init.method === 'POST') return Response.json({ id: 'a'.repeat(48), url: `http://${'a'.repeat(48)}.localhost:12345/document.html`, revokeToken: 'b'.repeat(48), leaseMs: 1800000 })
-        assert.equal(init.method, 'DELETE'); releaseSignal = init.signal
-        releaseSignal.addEventListener('abort', () => { aborted = true }, { once: true })
-        if (stuck === 'headers') return new Promise(() => {})
-        return { ok: true, json: () => new Promise(() => {}) }
-      }
-      const start = performance.now()
-      try {
-        const task = renderCanvasExport(snapshot, { format: 'svg', document: { createElement() { throw new Error('Synthetic iframe setup failure') } } })
-        await assert.rejects(Promise.race([task, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('cleanup leaked')), 3500) })]), /iframe setup failure/)
-        assert.ok(releaseSignal instanceof AbortSignal); assert.equal(aborted, true)
-        assert.ok(performance.now() - start < 3000)
-      } finally { clearTimeout(timer) }
+  // The two ways a release can stall, at once: each instance made is told apart by its id, the first stalls before
+  // its headers and the second in its body, and each has the same two seconds.
+  const ids = ['a'.repeat(48), 'c'.repeat(48)], releases = new Map()
+  let made = 0, timer
+  globalThis.fetch = async (url, init = {}) => {
+    if (url.startsWith('data:')) return new Response('synthetic')
+    if (url === '/api/health') return Response.json({ contentHost: { port: 12345 } })
+    if (init.method === 'POST') {
+      const id = ids[made++]
+      return Response.json({ id, url: `http://${id}.localhost:12345/document.html`, revokeToken: 'b'.repeat(48), leaseMs: 1800000 })
     }
-  } finally { globalThis.fetch = previousFetch; globalThis.location = previousLocation }
+    assert.equal(init.method, 'DELETE')
+    const id = ids.find(one => init.body.includes(one)), release = { signal: init.signal, aborted: false }
+    releases.set(id, release)
+    release.signal.addEventListener('abort', () => { release.aborted = true }, { once: true })
+    if (id === ids[0]) return new Promise(() => {})
+    return { ok: true, json: () => new Promise(() => {}) }
+  }
+  try {
+    const start = performance.now()
+    const leaked = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('cleanup leaked')), 3500) })
+    const document = { createElement() { throw new Error('Synthetic iframe setup failure') } }
+    await Promise.all(ids.map(() => assert.rejects(Promise.race([renderCanvasExport(snapshot, { format: 'svg', document }), leaked]), /iframe setup failure/)))
+    assert.equal(releases.size, 2)
+    for (const release of releases.values()) { assert.ok(release.signal instanceof AbortSignal); assert.equal(release.aborted, true) }
+    assert.ok(performance.now() - start < 3000)
+  } finally { clearTimeout(timer); globalThis.fetch = previousFetch; globalThis.location = previousLocation }
 })
 
 test('正常PNG/JPEG/WebP/GIF/APNG/AVIF均可通过解码前的尺寸预检', async () => {

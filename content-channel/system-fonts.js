@@ -26,6 +26,11 @@ export const SYSTEM_FONT_FACES = [
   ...pingfang.map(([weight, name]) => face(CHINESE, `PingFangSC-${name}`, `font-weight:${weight};unicode-range:${chinese}`)),
 ].join('')
 
+// Whether a face of a page's document.fonts is one of these, not its author's: it goes by the name alone. That one
+// cannot be loaded says nothing of the page: a computer may lack the font, and two are never found (#888).
+const families = new Set([LATIN, CHINESE])
+export const systemFontFace = ({ family }) => families.has(family.replace(/^(["'])(.*)\1$/, '$2'))
+
 const QUOTE = `(?:"|'|&quot;|&#39;|&apos;)`
 // -apple-system and BlinkMacSystemFont also written in quotes; a quoted "system-ui" is a font of that name.
 const named = name => `${QUOTE}${name}${QUOTE}|(?<![\\w"'&;-])${name}(?![\\w"'-])`

@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startInteractionPreview } from './service.mjs'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
 
 // The eraser with native pointer input, its marks read back from the screen, in WebKit (#622).
 const root = fileURLToPath(new URL('../../', import.meta.url)), output = join(root, '.scratch/eraser-smoke')

@@ -17,6 +17,9 @@ import WebKit
   func bridge(_ method: String, value: String?) async throws -> Any?
 }
 
+/// The person will not leave yet: nothing went wrong, and nothing is said.
+struct Stayed: Error {}
+
 /// The board's window: the system's WebKit at the size Electron's window
 /// had, every permission refused, only the board's own service's home page to go to, web links sent
 /// to the browser, closing only once the page has saved the board, and the
@@ -85,11 +88,18 @@ import WebKit
   }
 
   // The page's own wait for the board to be saved (src/canvasNavigation.js); a page that has none
-  // (another page, or none loaded) has nothing to wait for.
+  // (another page, or none loaded) has nothing to wait for. What leaving would break off, an export
+  // under way (#907), it hands back to be asked about here: Stayed is thrown when the person will not.
   func saveBeforeLeaving() async throws {
     guard let url = webView.url, url.absoluteString != "about:blank" else { return }
-    let script = "if (typeof window.hiCanvasPrepareNavigation === 'function') await window.hiCanvasPrepareNavigation(); return true"
-    _ = try await webView.callAsyncJavaScript(script, contentWorld: .page)
+    let script = "if (typeof window.hiCanvasPrepareNavigation !== 'function') return null; "
+      + "return (await window.hiCanvasPrepareNavigation({ asked: true })) ?? null"
+    let answer = try await webView.callAsyncJavaScript(script, contentWorld: .page)
+    guard let question = LeaveQuestion(answer) else { return }
+    showInactive()
+    guard await panels.leaves(question) else { throw Stayed() }
+    // A window that is closed keeps its page running: told the person is going, it breaks off what is under way.
+    _ = try await webView.callAsyncJavaScript("window.hiCanvasLeave?.()", contentWorld: .page)
   }
 
   /// Shows the window without taking the person away from what they are in; in front when the app is.
@@ -183,7 +193,13 @@ import WebKit
     else { return (nil, host.words?.notAllowed ?? "") }
     let body = message.body as? [String: Any]
     guard let name = body?["method"] as? String, let call = PageBridge.calls[name] else { return (nil, host.words?.helperFault ?? "") }
-    if call.byShell { return name == "print" ? await printForPage(body?["value"] as? String) : pasteForPage() }
+    if call.byShell {
+      switch call.method {
+      case "print": return await printForPage(body?["value"] as? String)
+      case "asPressed": return await pressForPage()
+      default: return pasteForPage()
+      }
+    }
     do { return (try await host.bridge(call.method, value: call.sendsValue ? body?["value"] as? String : nil) ?? NSNull(), nil) } catch {
       return (nil, Shell.said(error))
     }
@@ -195,6 +211,14 @@ import WebKit
     guard webView.pressedJustNow() else { return (nil, "The page's paste did not follow the person's click or key.") }
     NSApp.sendAction(NSSelectorFromString("paste:"), to: webView, from: nil)
     return (NSNull(), nil)
+  }
+
+  // What the page has ready and may do as the person's input only (PageBridge.pressed).
+  private func pressForPage() async -> (Any?, String?) {
+    do {
+      _ = try await webView.callAsyncJavaScript(PageBridge.pressed, arguments: [:], contentWorld: .page)
+      return (NSNull(), nil)
+    } catch { return (nil, Shell.said(error)) }
   }
 
   // The page's print (PrintSheet): its print port's sheet printed from a page of the shell's own, the

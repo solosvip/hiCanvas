@@ -3,6 +3,7 @@ import { canvasFontStyle } from '../../renderer/index.js'
 import { graphemeSegments } from 'unicode-segmenter/grapheme'
 import { textLayoutCorpus, textFaces, widthSamples, wrapSamples } from './text-layout-corpus.js'
 import { variableReference } from './text-variable-reference.js'
+import { comparable, ownLetters, rounding } from './on-linux.js'
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 // WebKit draws a letter followed by U+FE0F with the system font, so e + U+0301 + U+FE0F is painted
@@ -58,7 +59,7 @@ export function runTextLayoutProbe(expected) {
   const measured = (text, face) => {
     probe.textContent = text
     const nativeWidth = probe.getBoundingClientRect().width, predicted = measureText(text, face).width
-    return { nativeWidth, predicted, error: predicted - nativeWidth }
+    return { nativeWidth, predicted, error: predicted - nativeWidth, rounding: rounding(text) }
   }
   try {
     for (const face of textFaces) {
@@ -66,20 +67,20 @@ export function runTextLayoutProbe(expected) {
       probe.style.whiteSpace = 'pre'; probe.style.width = 'max-content'; probe.style.wordBreak = widthBreak
       for (const sample of widthSamples) for (const size of [18, 24, 44]) {
         probe.style.fontSize = size + 'px'
-        const apart = webKit && sample.text.includes(systemDrawn), text = apart ? sample.text.replace(systemDrawn, '') : sample.text
+        const letters = ownLetters(sample.text), apart = webKit && letters.includes(systemDrawn), text = apart ? letters.replace(systemDrawn, '') : letters
         widths.push({ ...face, kind: sample.kind, size, ...measured(text, { ...face, size }) })
         if (!apart) continue
         const perPixel = systemDrawnApart[`${face.font} ${face.weight} ${face.style}`] ?? systemDrawnApart[face.font] ?? 0
         clusters.push({ ...face, size, ...measured(systemDrawn, { ...face, size }), limit: perPixel * size + .05 })
       }
       probe.style.fontSize = '24px'
-      for (const sample of ['𠀀', '𠮷', '❤', '天', 'あ', 'ｱ', '한', '😀', '。']) {
+      for (const sample of ['𠀀', '𠮷', '❤', '天', 'あ', 'ｱ', '한', '😀', '。'].filter(comparable)) {
         probe.textContent = sample; calibration.push({ ...face, sample, width: probe.getBoundingClientRect().width })
       }
       if (face.font === 'sans' && face.weight === 400 && face.style === 'normal') {
         for (const size of [4, 8, 10, 11, 12, 12.25, 13, 14, 15, 15.5, 16, 16.25, 17, 17.5, 18, 18.25, 19, 19.5, 20, 20.5, 21, 21.5, 22, 22.5, 23, 23.5, 23.9, 24, 24.1, 26, 28, 32, 36, 44]) {
           probe.style.fontSize = size + 'px'
-          for (const sample of ['👨‍👩‍👧‍👦', '😀']) {
+          for (const sample of ['👨‍👩‍👧‍👦', '😀'].filter(comparable)) {
             probe.textContent = sample; calibration.push({ ...face, size, sample, width: probe.getBoundingClientRect().width })
           }
         }
@@ -103,11 +104,14 @@ export function runTextLayoutProbe(expected) {
   } finally { probe.remove() }
   const maxWidthError = Math.max(...widths.map(row => Math.abs(row.error)))
   const max24WidthError = Math.max(...widths.filter(row => row.size === 24).map(row => Math.abs(row.error)))
-  check(max24WidthError < .1 && maxWidthError < .2, `文字自然宽度超出已校准误差：24px=${max24WidthError}，全部=${maxWidthError}；${JSON.stringify(widths.filter(row => Math.abs(row.error) >= .2).slice(0, 2))}；${JSON.stringify(calibration.filter(row => row.size))}`)
+  const widthsOver = widths.filter(row => Math.abs(row.error) >= (row.size === 24 ? .1 : .2) + row.rounding).slice(0, 2)
+  const sizes = calibration.filter(row => row.size)
+  check(!widthsOver.length, `文字自然宽度超出已校准误差：24px=${max24WidthError}，全部=${maxWidthError}；${JSON.stringify(widthsOver)}；${JSON.stringify(sizes)}`)
   const clustersOver = clusters.filter(row => Math.abs(row.error) > row.limit)
   check(!clustersOver.length, `系统字体画的那一簇超出实测偏差：${JSON.stringify(clustersOver.slice(0, 4))}`)
   const maxVariableError = Math.max(...variable.map(row => Math.abs(row.error)))
-  check(maxVariableError < .05, `C四种样式的100项实际浏览器宽度误差超过0.05px：${maxVariableError}`)
+  const variableOver = variable.filter(row => Math.abs(row.error) >= .05 + rounding(row.text))
+  check(!variableOver.length, `C四种样式的100项实际浏览器宽度误差超过0.05px：${maxVariableError}；${JSON.stringify(variableOver)}`)
   const calibrationErrors = calibration.map(row => ({ ...row, predicted: measureText(row.sample, { ...row, size: row.size || 24 }).width }))
   const maxCalibrationError = Math.max(...calibrationErrors.map(row => Math.abs(row.predicted - row.width)))
   check(maxCalibrationError < .1, `系统后备字／emoji字号校准偏差：${JSON.stringify(calibrationErrors.filter(row => Math.abs(row.predicted - row.width) >= .1))}`)

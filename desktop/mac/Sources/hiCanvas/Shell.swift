@@ -96,7 +96,7 @@ import WebKit
     let previous = opening
     opening = Task {
       await previous?.value
-      do { try await showCanvas(link) } catch { report(error) }
+      do { try await showCanvas(link) } catch is Stayed {} catch { report(error) }
     }
   }
 
@@ -240,7 +240,7 @@ extension Shell: CanvasHost, LicenseHost {
       quitting = false
       NSApp.reply(toApplicationShouldTerminate: false)
     }
-    report(error)
+    if !(error is Stayed) { report(error) }
   }
 
   func licensesClosed() { licenses = nil }

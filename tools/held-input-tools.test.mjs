@@ -127,7 +127,7 @@ for (const [name, start, stop] of [
   await undoing()
   click(340, 130)
   start(f)
-  await open()
+  await open(200)
   assert.deepEqual(chosen(), ['a'], '还没松手，先不放回')
   stop(f)
   await done()

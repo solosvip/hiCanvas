@@ -4,12 +4,13 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
+import { partFolder } from './native-part.mjs'
 import { startInteractionPreview } from './service.mjs'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
 
 // In WebKit (#622): the shared suite's walk, in a Node process of its own (webkit-suite.mjs).
 
-const root = fileURLToPath(new URL('../../', import.meta.url)), base = join(root, '.scratch/resource-conflicts-smoke')
+const root = fileURLToPath(new URL('../../', import.meta.url)), base = partFolder(join(root, '.scratch/resource-conflicts-smoke'))
 await mkdir(base, { recursive: true })
 const output = await mkdtemp(join(base, 'run-')), result = join(output, 'result.json')
 async function sourceFingerprint() {
@@ -54,7 +55,9 @@ try {
   assert.equal(await sourceFingerprint(), fingerprint, '原生检查期间源码发生变化。')
   assert.deepEqual(report.errors, []); assert.deepEqual(report.blocked, [])
   assert.equal(report.samples.length, 1)
-  assert.equal(report.samples[0].resourceConflicts.samples.length, 23)
+  // All the cases there are; each that this share took left its sample.
+  assert.equal(report.stages.asked, 23)
+  assert.equal(report.samples[0].resourceConflicts.samples.length, report.stages.ran)
   assert.deepEqual(report.samples[0].resourceConflicts.native, [])
 } finally { await cleanup() }
 stop.signal.throwIfAborted()

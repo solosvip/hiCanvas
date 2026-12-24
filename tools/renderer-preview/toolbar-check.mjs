@@ -2,34 +2,32 @@ import '../test-sandbox.mjs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createServer } from 'vite'
-import { previewCacheDir } from './native-lane.mjs'
+import { startAppPage } from '../page-server.mjs'
+import { nativePart, partFolder } from './native-part.mjs'
 import { runWalk } from './ui-walk.mjs'
 import { describe } from '../ui-preview/webkit-differences.mjs'
+import { pieceName, pieceWords, shareOf } from '../ui-preview/stages.mjs'
 
 // The new editor's bottom toolbar (#438) in the product app, as `npm run dev` serves it on the
-// test sandbox's data, a blank synthetic board for each theme, against the readings of the old
-// toolbar in tools/ui-preview/toolbar-readings.json.
-const root = fileURLToPath(new URL('../../', import.meta.url)), output = join(root, '.scratch/toolbar-check')
+// test sandbox's data, a blank synthetic board for each piece (a stage of the steps in a theme,
+// stages.mjs), against the readings of the old toolbar in tools/ui-preview/toolbar-readings.json.
+const pieces = shareOf('toolbar', nativePart()), folder = partFolder('.scratch/toolbar-check')
+const root = fileURLToPath(new URL('../../', import.meta.url)), output = join(root, folder)
 await mkdir(output, { recursive: true })
 const run = await mkdtemp(join(output, 'run-')), report = join(output, 'result.json')
-const server = await createServer({
-  root, configFile: join(root, 'vite.config.js'), cacheDir: previewCacheDir(root, 'toolbar'), logLevel: 'warn',
-  server: { port: Number(process.env.HICANVAS_TOOLBAR_PORT || 43405), strictPort: true, hmr: false, watch: null },
-})
+const server = await startAppPage({ root, port: Number(process.env.HICANVAS_TOOLBAR_PORT || 43405) }), base = server.url
 try {
-  await server.listen()
-  const base = `http://127.0.0.1:${server.config.server.port}`
   const open = async title => (await (await fetch(`${base}/api/conversations/open`, {
     method: 'POST', headers: { 'x-hicanvas-client': '1', 'content-type': 'application/json' }, body: JSON.stringify({ createNew: true, title }),
   })).json()).conversation.id
-  const boards = { light: await open('工具栏检查（浅色）'), dark: await open('工具栏检查（深色）') }
+  const boards = {}
+  for (const piece of pieces) boards[pieceName(piece)] = await open(`工具栏检查（${pieceWords(piece)}）`)
   const manifest = join(run, 'manifest.json')
-  await writeFile(manifest, JSON.stringify({ walk: 'toolbar', base, boards, profile: join(run, 'profile'), result: report }))
+  await writeFile(manifest, JSON.stringify({ walk: 'toolbar', base, boards, pieces, profile: join(run, 'profile'), result: report }))
   const code = await runWalk(manifest, { timeout: 240000, late: '工具栏离屏验证超时。' })
   const result = await readFile(report, 'utf8').then(text => JSON.parse(text)).catch(() => ({ error: `退出码 ${code}，没有写出结果。` }))
   const differ = Object.entries(result.themes ?? {}).flatMap(([theme, { differences }]) => differences.map(d => describe(theme, d)))
   const problems = [result.error, ...(result.refused ?? []), ...differ].filter(Boolean)
-  if (code !== 0) throw new Error(`工具栏和旧版不一致，见 .scratch/toolbar-check/result.json：\n${problems.join('\n')}`)
-  console.log('工具栏和旧版一致：浅色、深色各走一遍同样的步骤，读数全部相等。')
+  if (code !== 0) throw new Error(`工具栏和旧版不一致，见 ${folder}/result.json：\n${problems.join('\n')}`)
+  console.log(`工具栏和旧版一致：${pieces.map(pieceWords).join('、')}走一遍同样的步骤，读数全部相等。`)
 } finally { try { await server.close() } finally { await rm(run, { recursive: true, force: true }) } }

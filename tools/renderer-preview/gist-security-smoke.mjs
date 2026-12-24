@@ -45,10 +45,11 @@ const sent = headers => Object.fromEntries(Object.entries(headers).filter(([name
 // execute in our fixed fake script's own realm, never by parent DOM access.
 // In WebKit (#622, #717): the browser is headless, so no window of it can be shown or take the system's
 // focus, and Electron's hidden-and-unfocused audit of its offscreen window has nothing to look at.
-export async function gistSecuritySmoke(parentWindow, output, createWindow, prepareBrowserBoundary) {
+// `address` gives that of a board of the gallery's, by its query.
+export async function gistSecuritySmoke(address, output, createWindow, prepareBrowserBoundary) {
   check(typeof createWindow === 'function', 'Gist专项缺少显式可选宿主钩子')
   check(typeof prepareBrowserBoundary === 'function', 'Gist专项缺少独立窗口浏览器剪贴板守卫')
-  const origin = new URL(parentWindow.webContents.getURL()).origin
+  const fixtureURL = new URL(address({ embedCase: 'gist' })), { origin } = fixtureURL
   const audit = { requests: [], blocked: [], errors: [], executions: [] }
   const probeWindow = await createWindow('gist-security', audit)
   const wc = probeWindow.webContents, page = probeWindow.playwright, context = probeWindow.context, evaluate = code => wc.executeJavaScript(code)
@@ -78,7 +79,6 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
   })
   wc.setWindowOpenHandler(() => { popupCount++; return { action: 'deny' } })
   page.on('download', download => { downloadCount++; download.cancel().catch(() => {}) })
-  const fixtureURL = new URL(parentWindow.webContents.getURL()); fixtureURL.searchParams.set('embedCase', 'gist'); fixtureURL.searchParams.set('edgeScrolling', '0')
   const frameSelector = id => `[data-embed-content="${id}"]`
   const frameURL = id => evaluate(`document.querySelector(${JSON.stringify(frameSelector(id))})?.src`)
   const child = id => until(async () => { const url = await frameURL(id); return url && page.frames().find(frame => frame.url() === url) }, '合成Gist子上下文')
@@ -151,6 +151,8 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
     const attack = await readChild(a, 'JSON.parse(JSON.stringify(window.__gistFixture))')
     const blockedLabels = ['parent-dom', 'parent-storage', 'top-dom', 'remove-sandbox', 'neighbor-dom', 'neighbor-storage', 'eval', 'top-navigation']
     check(blockedLabels.every(label => attack.attempts.find(row => row.label === label)?.error), '父/相邻实例隔离或eval/top沙箱反例未触发拒绝')
+    const refusedBy = label => attack.attempts.find(row => row.label === label).error
+    check(['neighbor-dom', 'neighbor-storage'].every(label => refusedBy(label) === 'SecurityError'), '没有试探到相邻的实例')
     check(attack.attempts.find(row => row.label === 'own-storage')?.result === GIST_FIXTURE_IDS[0] && !attack.executions.length && !attack.messages.length, '自己的来源不可用、恶意脚本执行或伪消息得到能力')
     await observe('parent-neighbor-and-storage-red-green', { attempts: attack.attempts.filter(row => blockedLabels.includes(row.label) || row.label === 'own-storage') })
     for (const directive of ['script-src-elem', 'script-src-attr', 'connect-src', 'frame-src', 'object-src', 'img-src', 'font-src']) check(attack.violations.some(row => row.directive === directive), 'CSP未记录拒绝：' + directive)
@@ -260,7 +262,7 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
     await until(async () => (await readPublication(cancelled.url)).status === 403, '取消迟到实例撤销')
     await observe('cancelled-late-registration-revoked', cancelled)
 
-    // Reports are made every two seconds here instead of every minute, by this test's response DTO alone; the
+    // Reports are made every second here instead of every minute, by this test's response DTO alone; the
     // server's own are unchanged. A report that does not get through loses nothing; when the service says it no
     // longer has a frame, the frame is loaded again by itself, one in use only when it is let go of (#854).
     let away = true, refused = 0
@@ -276,7 +278,7 @@ export async function gistSecuritySmoke(parentWindow, output, createWindow, prep
       const response = await route.fetch(), status = response.status()
       await record(status)
       if (status !== 201) return route.fulfill({ response })
-      const value = await response.json(); instances[value.id] = value.revokeToken; value.leaseMs = 4000
+      const value = await response.json(); instances[value.id] = value.revokeToken; value.leaseMs = 2000
       await route.fulfill({ response, body: JSON.stringify(value) })
     })
     try {
