@@ -1,0 +1,50 @@
+import './test-sandbox.mjs'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { toRichText } from '@tldraw/tlschema'
+import { creationFixture } from './creation-test-fixture.mjs'
+
+// #948: what the toolbar over the chosen is told by the editing layer (getChosen).
+const geo = (name, x, y, props = {}) => ({ type: 'create_shape', id: `shape:${name}`, shapeType: 'geo', x, y, props: { w: 100, h: 80, ...props } })
+const shapes = [geo('words', 100, 100, { richText: toRichText('字') }), geo('blank', 300, 100),
+  { type: 'create_shape', id: 'shape:deck', shapeType: 'frame', x: 500, y: 300, props: { w: 300, h: 200 }, meta: { cowartAiSlides: true } }]
+let time = 0
+const press = (f, x, y, extra = {}) => {
+  const button = extra.button ?? 0, held = { pointerId: 1, pointerType: 'mouse', button, ...extra }
+  f.interaction.dispatch({ time: time += 16, type: 'pointer_down', point: { x, y }, buttons: button === 2 ? 2 : 1, ...held })
+  return f.interaction.dispatch({ time: time += 16, type: 'pointer_up', point: { x, y }, buttons: 0, ...held })
+}
+const chosen = f => f.interaction.getChosen()
+
+test('选中的每一样是哪一种、里面有没有字、能不能改；幻灯片另算一种', async () => {
+  const f = await creationFixture({ commands: shapes })
+  try {
+    assert.equal(chosen(f), null, '什么都没选')
+    press(f, 150, 140)
+    assert.deepEqual(chosen(f), [{ id: 'shape:words', type: 'geo', written: true, editable: true }])
+    assert.ok(Object.isFrozen(chosen(f)) && Object.isFrozen(chosen(f)[0]))
+    press(f, 350, 140, { shiftKey: true })
+    assert.deepEqual(chosen(f).map(one => [one.id, one.written]), [['shape:words', true], ['shape:blank', false]])
+    press(f, 900, 90)
+    assert.equal(chosen(f), null, '点空处放掉')
+    press(f, 510, 320)
+    assert.deepEqual(chosen(f).map(one => one.type), ['slides'])
+  } finally { f.close() }
+})
+
+test('拿着别的工具、正在写字时没有；锁着的照实说不能改', async () => {
+  const f = await creationFixture({ commands: shapes })
+  try {
+    press(f, 150, 140)
+    f.interaction.setTool('hand')
+    assert.equal(chosen(f), null)
+    f.interaction.setTool('select')
+    f.interaction.editText({ type: 'begin', id: 'shape:words' })
+    assert.equal(chosen(f), null)
+    await f.interaction.editText({ type: 'finish' })
+    press(f, 150, 140)
+    await f.interaction.runAction('toggle-lock')
+    press(f, 150, 140, { button: 2 })
+    assert.deepEqual(chosen(f), [{ id: 'shape:words', type: 'geo', written: true, editable: false }])
+  } finally { f.close() }
+})
