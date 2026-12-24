@@ -19,6 +19,9 @@ export function createWindowClipboard({ host, transport, sandbox = false, shellP
   let formats = {}, active = null, reads = 0, writes = 0, waiting = null, pasteKey = null
   // What the board last put on the clipboard, and how often it has put something there.
   let ours = null, puts = 0
+  // The files the shell's last paste brought, and who puts files on the board (`attach`).
+  let brought = [], takeFiles = null
+  const giveFiles = (batch, point) => { Promise.resolve(takeFiles(batch, point)).catch(onError) }
   const readTransfer = transfer => Object.fromEntries(['text/plain', 'text/html'].filter(type => transfer.types.includes(type)).map(type => [type, transfer.getData(type)]))
   const leavesKey = event => Boolean(shellPaste) && event.metaKey && !event.ctrlKey && !event.altKey && event.key?.toLowerCase() === 'v'
   // ⌘⇧V: the paste event that follows it, within a second, is plain text.
@@ -40,7 +43,11 @@ export function createWindowClipboard({ host, transport, sandbox = false, shellP
         return parseExternalClipboard(readTransfer(active.clipboardData), { document: doc, plainText: plainText || plainKey(active) })
       }
       if (sandbox) return parseExternalClipboard(structuredClone(formats), { document: doc, plainText })
-      if (shellPaste) return parseExternalClipboard(await pasteByShell(), { document: doc, plainText })
+      if (shellPaste) {
+        const pasted = await pasteByShell()
+        brought = takeFiles ? pasted.files : []
+        return brought.length ? { kind: 'files' } : parseExternalClipboard(pasted.formats, { document: doc, plainText })
+      }
       const clipboard = view.navigator.clipboard
       if (!clipboard) throw appError('clipboardReadUnsupported')
       if (!clipboard.read) return parseExternalClipboard({ 'text/plain': await clipboard.readText() }, { document: doc, plainText })
@@ -58,6 +65,8 @@ export function createWindowClipboard({ host, transport, sandbox = false, shellP
       ours = value
       puts++
     },
+    // A picture copied elsewhere, pasted from the page's own 粘贴 (#641): put in as one ⌘V brings.
+    placeFiles(point) { giveFiles(brought, point); brought = [] },
   }
   async function put(value) {
     if (sandbox) {
@@ -89,7 +98,7 @@ export function createWindowClipboard({ host, transport, sandbox = false, shellP
   // The system's paste, asked of the shell: what is on the clipboard comes in its paste event.
   function pasteByShell() {
     return new Promise((resolve, reject) => {
-      const entry = { take: transfer => settle(() => resolve(readTransfer(transfer))) }
+      const entry = { take: transfer => settle(() => resolve({ formats: readTransfer(transfer), files: [...transfer.files || []] })) }
       const missed = () => settle(() => reject(appError('clipboardPasteMissed')))
       const settle = done => { if (waiting !== entry) return; waiting = null; view.clearTimeout(timer); done() }
       const timer = view.setTimeout(missed, 2000)
@@ -101,7 +110,8 @@ export function createWindowClipboard({ host, transport, sandbox = false, shellP
     port,
     leavesKey,
     inspect: () => sandbox ? { reads, writes, formats: structuredClone(formats) } : null,
-    attach(interaction, { onFiles } = {}) {
+    attach(interaction, { onFiles = null } = {}) {
+      takeFiles = onFiles
       const handle = event => {
         if (event.defaultPrevented) return
         // While a result is still to be seen, or another copy, cut or paste is at work, it waits its turn.
@@ -120,7 +130,7 @@ export function createWindowClipboard({ host, transport, sandbox = false, shellP
             event.preventDefault()
             // Files stay in the host, which takes one batch after another: the next paste need not wait for them. The
             // editing layer owns focus/IME gates and the same cursor preference as ordinary clipboard actions.
-            Promise.resolve(onFiles(files, target.point)).catch(onError)
+            giveFiles(files, target.point)
             return
           }
           active = event
@@ -138,7 +148,10 @@ export function createWindowClipboard({ host, transport, sandbox = false, shellP
       const shell = shellPaste ? [[view, 'paste', forPage, true], [view, 'keydown', key, true], ...menu] : []
       const listeners = [...['copy', 'cut', 'paste'].map(type => [doc, type, handle, false]), ...shell]
       for (const [target, type, listener, capture] of listeners) target.addEventListener(type, listener, capture)
-      return () => { active = null; for (const [target, type, listener, capture] of listeners) target.removeEventListener(type, listener, capture) }
+      return () => {
+        active = takeFiles = null
+        for (const [target, type, listener, capture] of listeners) target.removeEventListener(type, listener, capture)
+      }
     },
   }
 }

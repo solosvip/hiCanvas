@@ -1970,6 +1970,7 @@ F23/F24在独立export合成预览由编辑动作表登记，右键/编辑菜单
 | --- | --- | --- |
 | I06 | ⌘ ⇧ Enter：选中东西时在所选的正中（随视图换算到屏幕上）打开右键菜单，焦点在第一行；没选中时不开，这个键也不归画板 | `tools/context-menu-interaction.test.mjs`、原生 `context-menu` 检查 |
 | B06、B10、B24、F01–F03 | 右键菜单里的剪切、复制、粘贴、复制副本、删除、选中全部，能做时才出现（粘贴一直在） | `tools/ui-context-menu.test.mjs`、原生 `context-menu` 检查 |
+| F07（菜单） | 右键菜单、左上菜单的「粘贴」也贴剪贴板里的图片和视频文件（比如刚截的图），和 ⌘V 一样：放在画面正中，开了「粘贴至光标处」放在指针处（#641） | `server/editor-shell-clipboard.test.mjs`、外壳检查的 paste 一段 |
 | B19、B20、B22、B31、B32、E07、F30、G03 | 「编辑」子菜单：组合（选的是组时换成解组）、扁平化成图片、编辑链接、自动大小（只选一个固定宽度的文字时才有，#549）、画框适配内容（框里有东西才有）、移除画框、嵌入转书签或书签转嵌入、锁定/解锁，只列选中的东西能做的 | `tools/ui-context-menu.test.mjs`、`tools/context-menu-interaction.test.mjs`、原生 `context-menu` 检查（固定宽度的文字上按右键） |
 | C01–C15 | 「排列」子菜单：两个以上能对齐的时有对齐、拉伸、翻转、紧凑排布，三个以上多出分布和堆排；单独一个箭头、直线、画笔线、图片或组只有翻转；单独一个矩形、便签、文字、画框没有这一项 | `tools/ui-context-menu.test.mjs`、`tools/context-menu-interaction.test.mjs`、原生 `context-menu` 检查 |
 | C16–C19 | 「层级」子菜单：置于最前、前移一层、后移一层、置于最后，和「操作」面板同名 | 原生 `context-menu` 检查 |

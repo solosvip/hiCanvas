@@ -86,6 +86,60 @@ test('外壳不肯替页面粘贴（不是人刚按的），或两秒内没等�
   assert.equal(second.pastes(), 0)
 })
 
+// The page's own 粘贴 with picture files on the clipboard: the shell's paste event brings them.
+async function pastesFiles(t, formats = {}, options = {}) {
+  const file = new File(['synthetic'], 'image.png', { type: 'image/png' }), given = []
+  let ui = null
+  const page = shellWindow(t, {
+    shellPaste: async ({ fire, clipboardEvent }) => setImmediate(() => {
+      const event = clipboardEvent('paste', formats)
+      event.clipboardData.files = [file]
+      fire(event)
+    }),
+  })
+  const onFiles = async (files, point) => { given.push({ files, point, busy: ui.state.get().clipboardBusy }) }
+  const one = await board(t, page.adapter, { onFiles, ...options })
+  ui = one.ui
+  return { ...one, page, file, given }
+}
+
+test('页面自己的「粘贴」遇到图片文件，和 ⌘V 一样交给宿主放上画板：一次，等这次粘贴结束，不说没有可导入的内容（#641）', async t => {
+  // As a screenshot, and as a picture copied off a web page, which brings its HTML too.
+  for (const formats of [{}, { 'text/html': '<img src="https://hicanvas.invalid/a.png">', 'text/plain': 'a.png' }]) {
+    const { ui, page, file, given, pastes } = await pastesFiles(t, formats)
+    assert.deepEqual(await ui.runAction('paste'), { status: 'files' })
+    assert.deepEqual(given, [{ files: [file], point: ui.getFilePasteTarget().point, busy: false }])
+    assert.deepEqual(given[0].point, { x: 500, y: 350 })
+    assert.equal(pastes(), 0)
+    assert.equal(ui.state.get().lastNotice, null)
+    assert.equal(ui.state.get().lastError, null)
+    // The paste event went to the read that asked for it: the board's own paste would put it in again.
+    assert.deepEqual(page.reached, [])
+    // Pasted again: the same file once more, not two.
+    await ui.runAction('paste')
+    assert.deepEqual(given.map(({ files }) => files), [[file], [file]])
+  }
+})
+
+test('菜单贴图片：开了「粘贴至光标处」落在指针那里；读剪贴板时按了 Esc 就不贴（#641）', async t => {
+  const { ui, given } = await pastesFiles(t)
+  ui.runAction('paste-at-cursor')
+  ui.dispatch({ type: 'pointer_move', time: performance.now(), pointerId: 1, button: 0, buttons: 0, point: { x: 640, y: 120 } })
+  await ui.runAction('paste')
+  assert.deepEqual(given.map(({ point }) => point), [{ x: 640, y: 120 }])
+  const pending = ui.runAction('paste')
+  ui.dispatch({ type: 'key_down', time: performance.now(), key: 'Escape' })
+  await assert.rejects(pending)
+  assert.equal(given.length, 1)
+})
+
+test('宿主不收文件时，菜单贴图片照旧说没有可导入的内容', async t => {
+  const { ui, given } = await pastesFiles(t, {}, { onFiles: undefined })
+  assert.deepEqual(await ui.runAction('paste'), { status: 'empty' })
+  assert.match(ui.state.get().lastNotice.message, /没有可导入/)
+  assert.equal(given.length, 0)
+})
+
 test('Swift 外壳：复制把格式原样放进页面自己的复制事件；WebKit 不再给复制事件时请人再复制一次', async t => {
   const page = shellWindow(t)
   const { ui } = await board(t, page.adapter)

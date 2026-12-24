@@ -63,20 +63,26 @@ export async function pasteSteps(it) {
   await shell.writeClipboard({ url: address })
   const [card] = await pasted(() => press('v', 9, ['command']), '⌘V 贴上别的应用的网址')
   assert.ok(card.type === 'bookmark' && card.props.url === address, `⌘V 贴上网址没成书签：${card.type} ${card.props.url}`)
-  await shell.writeClipboard('右键菜单贴的字')
-  const [byMenu] = await pasted(async () => {
+  const boardMenu = async () => {
     await shell.mouse('move', 700, 500)
     await shell.mouse('down', 700, 500, { modifiers: ['control'] })
     await shell.mouse('up', 700, 500, { modifiers: ['control'] })
     const row = await until(() => pressable(shell, '[role=menuitem]', '粘贴'), Boolean, '右键菜单打开')
     await shell.click(...row)
-  }, '右键菜单「粘贴」贴上别的应用的字')
+  }
+  await shell.writeClipboard('右键菜单贴的字')
+  const [byMenu] = await pasted(boardMenu, '右键菜单「粘贴」贴上别的应用的字')
   assert.ok(words(byMenu).includes('右键菜单贴的字'), `右键菜单贴上的字不对：${words(byMenu)}`)
+  // A picture alone, as a screenshot is (#641): put on the board once, which is seen below.
+  const wordsIn = (await shapesNow()).length
+  await shell.writeClipboard({ png: syntheticPng(8, 48, 32).toString('base64') })
+  assert.equal((await pasted(boardMenu, '右键菜单「粘贴」贴上别的应用的图片'))[0].type, 'image')
   // The page asking for the shell's paste with no click or key of the person's: refused, nothing pasted. Whether anything
   // was is seen after the picture dragged in below, which is put on the board after it (#884).
   await shell.writeClipboard('不该贴上的字')
   await wait(1200)
   const count = (await shapesNow()).length
+  assert.equal(count, wordsIn + 1, '右键菜单贴一张图，贴上了不止一张')
   report.refused = await shell.evaluate(`try { await hiCanvasDesktop.paste(); return 'pasted' } catch (error) { return error.message }`)
   assert.notEqual(report.refused, 'pasted', '没人按，外壳也替页面粘贴了')
   assert.equal(await shell.evaluate('return clipboardAsked'), 0, '页面自己读了剪贴板（WebKit 会弹「粘贴」小按钮问人）')
