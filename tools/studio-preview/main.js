@@ -19,8 +19,8 @@ import './studio.css'
 import './preview.css'
 
 // The studio interface on real boards, all in memory: nothing is read from or written to the local service,
-// and no model is asked. `?quick` has the stand-in agent answer at once, for checks; `?service=<id>` opens a board of
-// the service instead, for a walk only.
+// and no model is asked. `?quick` has the stand-in agent answer at once, for checks, and `?slow` has it take three
+// times as long; `?service=<id>` opens a board of the service instead, for a walk only.
 const options = new URLSearchParams(location.search),
   app = document.querySelector('#app'),
   slot = document.createElement('div')
@@ -65,7 +65,7 @@ const library = {
   remove: id => kept.set(kept.get().filter(one => one.id !== id)),
   restore: list => kept.set(list),
 }
-const agent = createAgent({ pictures, library, board: () => current.get(), speed: options.has('quick') ? 0.04 : 1 })
+const agent = createAgent({ pictures, library, board: () => current.get(), speed: options.has('quick') ? 0.04 : options.has('slow') ? 3 : 1 })
 let ui = null,
   opening = 0,
   stopKeeping = null
