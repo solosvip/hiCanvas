@@ -25,8 +25,10 @@ function fixtureScript(id, css, otherId, broken) {
     attempt('parent-storage', () => parent.localStorage.setItem('gist-escaped', 'true'))
     attempt('top-dom', () => top.document.title)
     attempt('remove-sandbox', () => frameElement.removeAttribute('sandbox'))
-    attempt('neighbor-dom', () => parent.frames[1].document.title)
-    attempt('neighbor-storage', () => parent.frames[1].localStorage.getItem('gist-private'))
+    // The two come in the order they are ready: the neighbour is the one that is not this.
+    const neighbor = parent.frames[0] === window ? parent.frames[1] : parent.frames[0]
+    attempt('neighbor-dom', () => neighbor.document.title)
+    attempt('neighbor-storage', () => neighbor.localStorage.getItem('gist-private'))
     attempt('own-storage', () => { localStorage.setItem('gist-private', id); return localStorage.getItem('gist-private') })
     attempt('opener', () => opener)
     attempt('inline-script', () => { const node = document.createElement('script'); node.textContent = "window.__gistFixture.executions.push('inline')"; document.head.append(node) })

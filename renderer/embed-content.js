@@ -1,7 +1,8 @@
-import { EMBED_SERVICES, resolveEmbedUrl, getEmbedServiceConstraints } from '../model/index.js'
+import { EMBED_SERVICES, PICTURE_ADDRESS, resolveEmbedUrl, getEmbedServiceConstraints } from '../model/index.js'
 import {contentSandbox} from '../content-channel/index.js'
 import { shadows } from './card-shadow.js'
 import { renderError } from './words.js'
+import { serviceAway } from './content-turns.js'
 
 // Until a validated publication supplies its own attributes, the frame is opaque.
 export const EMBED_FRAME_ATTRIBUTES = Object.freeze({ sandbox: contentSandbox(), referrerPolicy: 'no-referrer', tabIndex: -1, draggable: false, frameBorder: '0' })
@@ -97,6 +98,7 @@ export function embedShadow(shape) {
 
 async function readAsset(url, { fetcher, signal }, image = false) {
   const response = await fetcher(url, { method: 'GET', mode: 'same-origin', credentials: 'same-origin', redirect: 'error', signal })
+    .catch(error => { throw signal?.aborted ? error : serviceAway(error) })
   if (!response.ok) throw renderError('content.loadFailed', [response.status])
   const type = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()
   if (image ? !/^image\/(?:png|jpe?g|gif|webp|avif|apng|svg\+xml)$/i.test(type) : type !== 'text/html') throw renderError('content.wrongType')
@@ -106,8 +108,9 @@ async function readAsset(url, { fetcher, signal }, image = false) {
   return `data:${type};base64,${btoa(chunks.join(''))}`
 }
 
-// `pictures: false` leaves it as it is saved (a slide set's 导出为 HTML hands that to the service, #443).
-export async function loadEmbedHtml(source, { fetcher = globalThis.fetch, signal, pictures = true } = {}) {
+// A page's HTML just as it is saved, its pictures by their addresses: the content host gives them from there. Written
+// into it, they made big ones too much to open, and an edit of a word saved them with the page for good (#859).
+export async function loadEmbedHtml(source, { fetcher = globalThis.fetch, signal } = {}) {
   let html
   if (inlineHtml(source)) {
     // 浏览器 data URL 解码能保留裸百分号并处理百分号编码的 base64；与旧版一致。
@@ -119,12 +122,16 @@ export async function loadEmbedHtml(source, { fetcher = globalThis.fetch, signal
     if (!url) throw renderError('content.notOwn')
     html = await readAsset(url, { fetcher, signal })
   }
-  if (!pictures) return html
-  // 与旧版一致：把虚拟来源的本机图片内联，避免 cowart.local 被当成真实域名。
-  const references = new Map()
-  const pattern = /(?:https?:\/\/cowart\.local)?\/(?:c\/[^/]+\/)?(?:page-assets|assets)\/[^"'()\s<>?#]+\.(?:apng|avif|gif|jpe?g|png|svg|webp)(?:[?#][^"'()\s<>]*)?/gi
-  for (const match of html.matchAll(pattern)) {
-    const url = assetUrl(match[0], /\.(?:apng|avif|gif|jpe?g|png|svg|webp)$/i)
+  if (!html.trim()) throw renderError('content.empty')
+  return html
+}
+
+// The same HTML with the boards' pictures written into it, for a file that shows them wherever it is opened
+// (导出为 HTML). One that cannot be read keeps its address.
+export async function writePicturesIn(html, { fetcher = globalThis.fetch, signal } = {}) {
+  const references = new Map(), here = globalThis.location?.origin
+  for (const match of html.matchAll(PICTURE_ADDRESS)) {
+    const url = assetUrl(match[0].startsWith(here + '/') ? match[0].slice(here.length) : match[0], /\.(?:apng|avif|gif|jpe?g|png|svg|webp)$/i)
     if (url) references.set(match[0], url)
   }
   const images = new Map()
@@ -133,6 +140,5 @@ export async function loadEmbedHtml(source, { fetcher = globalThis.fetch, signal
     try { images.set(url, await readAsset(url, { fetcher, signal }, true)) }
     catch (error) { if (signal?.aborted || error.name === 'AbortError') throw error }
   }
-  if (!html.trim()) throw renderError('content.empty')
-  return html.replace(pattern, value => images.get(references.get(value)) || value)
+  return html.replace(PICTURE_ADDRESS, value => images.get(references.get(value)) || value)
 }

@@ -30,10 +30,10 @@ test('影片导出检查：一直没有编码器照样红，别的错一次就�
   assert.equal(broken.asked(), 1)
 })
 
-test('影片导出检查：应用自己说没有编码器的两句话也认得', async () => {
+test('影片导出检查：应用自己说没有编码器的那几句话也认得', async () => {
   for (const file of ['../src/text.js', '../src/text-en.js']) {
     const words = await readFile(new URL(file, import.meta.url), 'utf8')
-    for (const key of ['filmVideoCodec', 'filmAudioCodec']) {
+    for (const key of ['filmVideoCodec', 'filmAudioCodec', 'filmEncoderBusy']) {
       const said = words.match(new RegExp(`${key}: '([^']*)'`))?.[1]
       assert.ok(said && noEncoder(new Error(said)), `${file} ${key}：${said}`)
     }

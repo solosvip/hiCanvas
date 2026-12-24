@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { cursorName } from './cursor-name.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 // Real mouse and keys on boards of objects with words, and what is read back of them.
 const VIEW = { width: 1280, height: 800 }
@@ -39,13 +40,11 @@ export function createTypingProbe(target, output) {
   const press = async (key, modifiers = []) => { for (const type of ['keyDown', 'keyUp']) { contents.sendInputEvent({ type, keyCode: key, modifiers }); await delay(20) } await flush() }
   const type = async text => { for (const char of text) contents.sendInputEvent({ type: 'char', keyCode: char }); await flush() }
   const click = async (point, extra) => { await apart(point); await move(point, extra); await down(point, extra); await up(point, extra) }
-  // Both clicks sent at once: each event has the time it was sent, so they are a double
-  // click however long a busy machine then takes over them (#321).
-  const double = async place => {
-    const point = whole(place)
-    await apart(); await move(point)
-    for (const clickCount of [1, 2]) for (const type of ['mouseDown', 'mouseUp']) contents.sendInputEvent({ type, x: point[0], y: point[1], button: 'left', clickCount })
-    last = { x: point[0], y: point[1], time: Date.now() }; await flush()
+  const double = async (place, { modifiers } = {}) => {
+    const [x, y] = whole(place)
+    await apart(); await move([x, y])
+    await contents.doubleClick(x, y, { modifiers, clickCount: 2 })
+    last = { x, y, time: Date.now() }; await flush()
   }
   const camera = async (x, y, z) => { await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:${x},y:${y},z:${z}});void 0`); await flush() }
   const cursor = async () => cursorName(await evaluate("getComputedStyle(document.querySelector('#canvas')).cursor"))
@@ -64,7 +63,7 @@ export function createTypingProbe(target, output) {
   async function load(...commands) {
     const url = new URL(contents.getURL()); url.search = `?gallery=text-format&edgeScrolling=0&reduceMotion=1&commands=${encodeURIComponent(JSON.stringify(commands))}`
     await target.loadURL(url.href)
-    for (const end = Date.now() + 15000; ;) { const value = await state(); if (value?.error) throw new Error(value.error); if (value?.ready) break; if (Date.now() > end) throw new Error('预览未就绪'); await delay(20) }
+    await untilDrawn(evaluate)
     await evaluate("document.head.append(Object.assign(document.createElement('style'),{textContent:'body > :not(#canvas){visibility:hidden}'}));document.querySelector('#canvas').focus();void 0"); await flush()
   }
   const all = async () => { await press('a', ['meta']); if (!(await state()).selectedIds.length) throw new Error('没有选中') }
@@ -95,18 +94,22 @@ export function createTypingProbe(target, output) {
       }
       return [...${JSON.stringify(text)}].map((_, i) => { const range = document.createRange(); range.setStart(node, at + i); range.setEnd(node, at + i + 1); const r = range.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] }) }
     return null })()`)
-  // Runs the readings and writes them down; what does not match fails them all.
+  // Runs the readings, each stage of which opens a board of its own, and writes them down; what does not match fails
+  // them all.
   async function run(name, readings) {
-    await load()
     contents.debugger.attach('1.3')
-    const painting = setInterval(() => contents.invalidate(), 30)
     try {
       await send('Emulation.setDeviceMetricsOverride', { ...VIEW, deviceScaleFactor: 1, mobile: false })
       await readings()
       await writeFile(join(output, `${name}.json`), JSON.stringify(rows, null, 2))
       if (failures.length) throw new Error(`${failures.length} 处不符：\n${failures.join('\n')}`)
       return { readings: rows.length }
-    } catch (error) { await writeFile(join(output, `${name}-failure.json`), JSON.stringify({ message: error.message, failures, rows: rows.slice(-12), state: await state() }, null, 2)); await shot(`${name}-failure`); throw error } finally { clearInterval(painting); contents.debugger.detach() }
+    } catch (error) {
+      const evidence = { message: error.message, failures, rows: rows.slice(-12), state: await state() }
+      await writeFile(join(output, `${name}-failure.json`), JSON.stringify(evidence, null, 2))
+      await shot(`${name}-failure`)
+      throw error
+    } finally { contents.debugger.detach() }
   }
   return { evaluate, send, rows, failures, state, flush, short, equal, mouse, move, down, up, apart, press, type, click, double, tap, camera, cursor, cursorAt, shot, selection, record, edits, hover, load, all, calm, caret, letters, run }
 }

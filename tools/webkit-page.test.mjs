@@ -6,9 +6,10 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import {
-  browserCache, composeScript, cutShort, debuggerKey, debuggerMouse, dragScript, electronPage, fileType, inputState, inputSteps, keyComposed, keyName,
-  pageInside, pageRecord,
+  browserCache, composeScript, debuggerKey, debuggerMouse, dragScript, electronPage, fileType, inputState, inputSteps, keyComposed, keyName,
+  pageInside,
 } from './webkit-page.mjs'
+import { pageRecord } from './page-record.mjs'
 
 const steps = events => { const state = inputState(); return events.flatMap(event => inputSteps(event, state)) }
 
@@ -163,6 +164,15 @@ test('网页替身：输入不等、按顺序排在后来的脚本前面；截�
     ['keyboard', 'insertText', 'Hi'], ['evaluate', '1 + 1'],
     ['screenshot', { type: 'png', clip: { x: 1, y: 2, width: 3, height: 4 } }], ['screenshot', { type: 'png' }],
   ])
+})
+
+test('网页替身：改窗口大小也排队，后来要的都等它改完（#883）', async () => {
+  const fake = fakePage(), page = electronPage(fake), done = [], change = fake.setViewportSize
+  fake.setViewportSize = async size => { await change(size); done.push('改完') }
+  page.resize(390, 800)
+  await page.executeJavaScript('innerWidth').then(() => done.push('问到'))
+  assert.deepEqual(done, ['改完', '问到'])
+  assert.deepEqual(fake.calls, [['viewport', { width: 390, height: 800 }, 1], ['evaluate', 'innerWidth']])
 })
 
 test('网页替身：一个输入出错，之后要的每一样都报这个错，不悄悄跳过', async () => {
@@ -411,7 +421,7 @@ test('框的权限里写了浏览器不认识的词，记成的出错照算：�
   assert.deepEqual(heard, [flag('allow-presentation'), flag('allow-everything')])
 })
 
-test('页面换页时被取消的本应用 /api/ 读取，WebKit 记成的出错不算；没在换页、别的来源、别的路径、别的话照算（#622）', () => {
+test('页面换页时被取消的本应用 /api/ 的读取，WebKit 记成的出错不算；没在换页、别的来源、别的路径、别的话照算（#622）', () => {
   const fake = fakePage(), page = electronPage(fake), heard = []
   page.on('console-message', detail => heard.push(detail.message))
   const cut = url => `Fetch API cannot load ${url} due to access control checks.`
@@ -440,9 +450,6 @@ test('页面换页时被取消的本应用 /api/ 读取，WebKit 记成的出错
   fake.fire('load')
   thrown('http://127.0.0.1:1/api/canvas?conversation=a')
   assert.deepEqual(heard, ['Uncaught Fetch API cannot load http: //127.0.0.1:1/api/canvas?conversation=a due to access control checks.'])
-  assert.equal(cutShort(cut('http://127.0.0.1:1/api/x'), null), false)
-  assert.equal(cutShort('Fetch API cannot load not-a-url due to access control checks.', 'http://127.0.0.1:1'), false)
-  assert.equal(cutShort(`${cut('http://127.0.0.1:1/api/x')} Extra`, 'http://127.0.0.1:1'), false)
 })
 
 // A check that closes only the browser closes each page's context with it (#622): the record

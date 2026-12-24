@@ -156,7 +156,7 @@ const rectangle = [340, 275]
 const tools = [['draw', 'd', 0], ['highlight', 'd', 8], ['frame', 'f', 0], ['text', 't', 0], ['note', 'n', 0], ['rectangle', 'r', 0], ['line', 'l', 0],
   ['arrow'], ['select', 'v', 0], ['hand', 'h', 0], ['eraser', 'e', 0]]
 
-export async function readStylePanel(driver, { theme = 'light' } = {}) {
+export async function readStylePanel(driver, { theme = 'light', stage }) {
   const r = {}, read = expression => readPage(driver, expression)
   const steps = pointerSteps(driver, { key: 0, letter: 0, choose: 0 })
   const settled = step => async (...args) => { await step(...args); await still(driver) }
@@ -180,10 +180,27 @@ export async function readStylePanel(driver, { theme = 'light' } = {}) {
     await choose(await at(id))
     return [await read('t => t.on()'), await read('t => t.active()')]
   }
+  const arrow = async () => { await choose(await at('tools.more-button')); await choose(await at('tools.more.arrow')) }
+  // Styles chosen as an earlier stage leaves them, not read: under the pen, then under the note.
+  const styled = async ({ note } = {}) => {
+    await letter('d')
+    for (const id of ['style.color.blue', 'style.size.l', 'style.dash.dashed', 'style.fill-extra']) await choose(await at(id))
+    await choose(centre(await read(patternFill)))
+    await key('Escape'); await choose(away)
+    if (!note) return
+    await letter('n')
+    for (const id of ['style.font.sans', 'style.align.start', 'style.verticalAlign', 'style.verticalAlign.start']) await choose(await at(id))
+    await key('Escape'); await choose(away)
+  }
   await steps.start(theme, away)
   await still(driver)
+  await stylePanelStages[stage].walk(r, { driver, read, steps, letter, key, choose, at, hovered, press, arrow, styled })
+  return r
+}
+const patternFill = `t => t.box([...document.querySelectorAll('[role="dialog"] [data-testid]')].find(e => /pattern/.test(e.dataset.testid)))`
+
+async function readTools(r, { driver, read, steps, letter, key, choose, at, hovered, press, arrow }) {
   r.tools = {}
-  const arrow = async () => { await choose(await at('tools.more-button')); await choose(await at('tools.more.arrow')) }
   for (const [tool, k, modifiers] of tools) {
     if (k) await letter(k, modifiers)
     else await arrow()
@@ -219,15 +236,15 @@ export async function readStylePanel(driver, { theme = 'light' } = {}) {
   await steps.move(away)
   await still(driver)
   r.more = [await read('t => t.more()'), await read('t => t.active()'), await read(`t => t.look('style.fill-extra').tile`)]
-  const pattern = await read(`t => t.box([...document.querySelectorAll('[role="dialog"] [data-testid]')].find(e => /pattern/.test(e.dataset.testid)))`)
+  const pattern = await read(patternFill)
   if (pattern) {
     await choose(centre(pattern))
     r.more.push(await read('t => t.more()'), await read('t => t.on()'), await read(`t => t.look('style.fill-extra')`))
   }
-  await steps.move(away)
-  await key('Escape')
-  await choose(away)
+}
 
+async function readNoteAndPickers(r, { driver, read, steps, letter, choose, at, hovered, press, arrow, styled }) {
+  await styled()
   // Under the note: a font and an alignment pressed; the vertical alignment's picker opened, read,
   // and the top chosen.
   await letter('n')
@@ -272,9 +289,10 @@ export async function readStylePanel(driver, { theme = 'light' } = {}) {
   await letter('l')
   r.pickers.spline = await pick('style.spline', 'cubic')
   r.pickers.lineAfter = await read('t => t.panel()')
-  await key('Escape')
-  await letter('v')
+}
 
+async function readChosen(r, { driver, read, steps, letter, key, choose, press, styled }) {
+  await styled({ note: true })
   // The rectangle chosen, then the pen (#435): no panel under the select tool, the pen's under the
   // pen; a colour pressed there changes the pen and leaves the rectangle as it is (read from the
   // board); the pen's blue put back.
@@ -344,5 +362,10 @@ export async function readStylePanel(driver, { theme = 'light' } = {}) {
   r.enhanced = { panel: await read('t => t.panel()'), headings: await read('t => t.headings()'), rings: await read('t => t.rings()') }
   await enhanced()
   await letter('v')
-  return r
+}
+
+export const stylePanelStages = {
+  tools: { seconds: 8, walk: readTools, gives: ['tools', 'hover', 'pressed', 'fill', 'after', 'slider', 'more'] },
+  note: { seconds: 13, walk: readNoteAndPickers, gives: ['note', 'text', 'pickers'] },
+  chosen: { seconds: 12, walk: readChosen, gives: ['chosen', 'ai', 'enhanced'] },
 }

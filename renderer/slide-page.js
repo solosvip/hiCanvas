@@ -1,6 +1,7 @@
 import { react } from '@tldraw/state'
 import { describeEmbed, loadEmbedHtml, EMBED_FRAME_ATTRIBUTES } from './embed-content.js'
 import { loadGeneratedFrame as hostFrame } from './content-host.js'
+import { contentTurns } from './content-turns.js'
 import { sayIn } from './language.js'
 import { checkedLanguage, renderFault, renderWords } from './words.js'
 
@@ -35,8 +36,12 @@ export function mountSlidePage(element, {
     let frame = null
     load = { abort() { controller.abort(); frame?.dispose() } }
     status(({ loading: text }) => text)
-    loadEmbedHtml(source, { signal: controller.signal })
-      .then(html => loadGeneratedFrame(html, { sourceUrl: source.startsWith('/') ? source : undefined, signal: controller.signal }))
+    const failed = error => { if (!controller.signal.aborted) status(({ say }) => say(error)) }
+    const asking = { signal: controller.signal, onWaiting: failed }
+    contentTurns.take(async () => {
+      const html = await loadEmbedHtml(source, asking)
+      return loadGeneratedFrame(html, { sourceUrl: source.startsWith('/') ? source : undefined, signal: asking.signal })
+    }, asking)
       .then(made => {
         frame = made
         if (controller.signal.aborted) { made.dispose(); return }
@@ -51,7 +56,7 @@ export function mountSlidePage(element, {
         })
         show(iframe); named()
       })
-      .catch(error => { if (!controller.signal.aborted) status(({ say }) => say(error)) })
+      .catch(failed)
   }
   const stop = react('slide page', () => {
     const shape = store.get(id), asset = shape?.type === 'image' && shape.props.assetId ? store.get(shape.props.assetId) : null

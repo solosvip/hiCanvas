@@ -1,15 +1,15 @@
 import { uiText } from '../../ui/text.js'
-import { readNavigation } from './navigation-scenario.mjs'
+import { navigationStages, readNavigation } from './navigation-scenario.mjs'
 import { readQuickActions } from './quick-actions-scenario.mjs'
-import { readMainMenu } from './main-menu-scenario.mjs'
-import { readPreferences } from './preferences-scenario.mjs'
+import { mainMenuStages, readMainMenu } from './main-menu-scenario.mjs'
+import { preferencesStages, readPreferences } from './preferences-scenario.mjs'
 import { readShortcutsDialog } from './shortcuts-dialog-scenario.mjs'
-import { readContextMenu } from './context-menu-scenario.mjs'
-import { readStylePanel } from './style-panel-scenario.mjs'
-import { readImageToolbar } from './image-toolbar-scenario.mjs'
+import { contextMenuStages, readContextMenu } from './context-menu-scenario.mjs'
+import { readStylePanel, stylePanelStages } from './style-panel-scenario.mjs'
+import { imageToolbarStages, readImageToolbar } from './image-toolbar-scenario.mjs'
 import { readVideoToolbar } from './video-toolbar-scenario.mjs'
-import { adjustPageToolbar, readPageToolbar } from './page-toolbar-scenario.mjs'
-import { adjustSlidesToolbar, readSlidesToolbar, slidesBoard } from './slides-toolbar-scenario.mjs'
+import { adjustPageToolbar, pageToolbarStages, readPageToolbar } from './page-toolbar-scenario.mjs'
+import { adjustSlidesToolbar, readSlidesToolbar, slidesBoard, slidesToolbarStages } from './slides-toolbar-scenario.mjs'
 import { generationBoard, readGenerationPanel } from './generation-panel-scenario.mjs'
 import { draftBoard, readDraftPanel } from './draft-panel-scenario.mjs'
 import { filmBoard, readFilmPanel } from './film-panel-scenario.mjs'
@@ -24,7 +24,7 @@ import { adjustEmbedDialog, readEmbedDialog } from './embed-dialog-scenario.mjs'
 // The parts of the new editor's interface held to readings of the old one's, by name: the steps
 // that read it (the same on both), the file the old one's readings are kept in, what shows once
 // the page is ready, and what is left out of the comparison on purpose (`adjust`, given a
-// reading, whether it is the old one's and the theme). Run by tools/renderer-preview/readings-check.mjs.
+// reading, whether it is the old one's and the theme); a long one's `stages` (stages.mjs). Run by tools/renderer-preview/readings-check.mjs.
 const ownWords = '（按自己的字，宽度不比）'
 // The AI frame's part of the style panel (#441, C05), its places from its own top: what is above
 // it differs, the old showing another tool's styles there (#435). In the dark the old one's field
@@ -56,6 +56,7 @@ export const readingParts = Object.freeze({
   // says 退出钢笔模式: its words are held to that name, its width to its own.
   navigation: {
     name: '导航', read: readNavigation, readings: 'navigation-readings.json', ready: '[data-testid="minimap.zoom-menu-button"]', port: 43406,
+    stages: navigationStages,
     adjust: (reading, old) => {
       const menu = reading.menu?.menu
       if (menu) {
@@ -97,6 +98,7 @@ export const readingParts = Object.freeze({
   // button (feature list, intentional differences), so that is what it is held to.
   'main-menu': {
     name: '主菜单', read: readMainMenu, readings: 'main-menu-readings.json', ready: '[data-testid="main-menu.button"]', port: 43408,
+    stages: mainMenuStages,
     adjust: (reading, old) => {
       for (const menu of [reading.none?.['view-button'], reading.empty?.['view-button'], reading.one, reading.two, reading.group, reading.fixedText,
         reading.frame]) {
@@ -110,6 +112,7 @@ export const readingParts = Object.freeze({
   // below it moved up by its place.
   preferences: {
     name: '偏好', read: readPreferences, readings: 'preferences-readings.json', ready: '[data-testid="main-menu.button"]', port: 43409,
+    stages: preferencesStages,
     adjust: (reading, old) => {
       if (!old) return
       const debug = 8, menu = reading.menus?.['preferences-button']
@@ -148,6 +151,7 @@ export const readingParts = Object.freeze({
   // on purpose, the feature list's).
   'context-menu': {
     name: '右键菜单', read: readContextMenu, readings: 'context-menu-readings.json', ready: '[data-testid="main-menu.button"]', port: 43411,
+    stages: contextMenuStages,
     adjust: (reading, old) => {
       for (const name of ['one', 'two', 'group', 'fixedText']) {
         const edit = reading[name]?.['edit-button'], arrange = reading[name]?.['arrange-button']
@@ -169,6 +173,7 @@ export const readingParts = Object.freeze({
   // so the panels' shadows are compared without one.
   'style-panel': {
     name: '样式面板', read: readStylePanel, readings: 'style-panel-readings.json', ready: '[data-testid="main-menu.button"]', port: 43412,
+    stages: stylePanelStages,
     adjust: (reading, old, theme) => {
       if (reading.ai) aiFromItsTop(reading.ai, old, theme)
       const pickers = reading.pickers ?? {}
@@ -210,7 +215,7 @@ export const readingParts = Object.freeze({
   // buttons come into the Tab order, this one's stay out of it as the rest of the toolbar.
   'image-toolbar': {
     name: '图片工具条', read: readImageToolbar, readings: 'image-toolbar-readings.json', ready: '[data-testid="main-menu.button"]', port: 43413,
-    photos: true,
+    stages: imageToolbarStages, photos: true,
     adjust: (reading, old) => {
       if (!old) return
       if (reading.crop?.confirmed?.active === 'tool.image-download') reading.crop.confirmed.active = 'body'
@@ -241,13 +246,13 @@ export const readingParts = Object.freeze({
   // is left out on purpose is in page-toolbar-scenario.mjs.
   'page-toolbar': {
     name: '网页影片工具条', read: readPageToolbar, readings: 'page-toolbar-readings.json', ready: '[data-testid="main-menu.button"]', port: 43415,
-    pages: true, adjust: adjustPageToolbar,
+    stages: pageToolbarStages, pages: true, adjust: adjustPageToolbar,
   },
   // The toolbar over a slide set (#443 part 5), on a board with two sets (`board`), one with a page hiCanvas
   // made (`content`: shown from the content host); what is left out on purpose is in slides-toolbar-scenario.mjs.
   'slides-toolbar': {
     name: '幻灯片工具条', read: readSlidesToolbar, readings: 'slides-toolbar-readings.json', ready: '[data-testid="main-menu.button"]', port: 43416,
-    board: slidesBoard, content: true, adjust: adjustSlidesToolbar,
+    stages: slidesToolbarStages, board: slidesBoard, content: true, adjust: adjustSlidesToolbar,
   },
   // 编辑链接 (#443); what is left out on purpose is in link-dialog-scenario.mjs.
   'link-dialog': {

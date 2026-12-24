@@ -4,7 +4,7 @@
 // itself as started next to the coverage Node writes at its end, so a process that ends
 // without writing it is seen; one stopped by SIGTERM that has no handler of its own ends
 // normally instead, writing it. Each notes the functions turned into text to run in a page.
-// The pages are recorded by what opens them (tools/webkit-page.mjs pageRecord).
+// The pages are recorded by what opens them (tools/page-record.mjs).
 import { appendFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 

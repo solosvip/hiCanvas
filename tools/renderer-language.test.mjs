@@ -74,9 +74,9 @@ test('内容通道的句子都不带要填的值，隔着通道传回来每一�
 
 test('应用说出错时，渲染层和内容通道的交给它们自己的表', t => {
   t.mock.method(console, 'warn', () => {})
-  const notReady = renderError('content.hostNotReady')
-  assert.equal(describe(notReady, 'en'), 'The content host isn’t ready, so the web page can’t be loaded.')
-  assert.equal(describe(notReady, 'zh-cn'), notReady.message)
+  const away = renderError('content.away')
+  assert.match(describe(away, 'en'), /^hiCanvas’s background service can’t be reached right now\./)
+  assert.equal(describe(away, 'zh-cn'), away.message)
   assert.equal(describe(contentError('film.cancelled'), 'en'), 'Film export canceled.')
   assert.equal(describe(renderFault('output', 'Export padding must be non-negative.'), 'en'), 'This step didn’t work (output).')
 })

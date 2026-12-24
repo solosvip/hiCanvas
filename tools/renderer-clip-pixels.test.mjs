@@ -1,10 +1,17 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { compareClipPixels, assertClipPixels, pixelResponds, opaquePixelMayPaint } from './renderer-preview/clip-pixel-comparison.mjs'
+import { compareClipPixels, assertClipPixels, evened, pixelResponds, opaquePixelMayPaint } from './renderer-preview/clip-pixel-comparison.mjs'
 
 const image = values => ({ width: values.length, height: 1, bytes: Buffer.from(values.flatMap(value => [value, value, value, 255])) })
 const compare = (clipped, repeated = [80, 80, 80]) => ({ ...compareClipPixels(image([80, 80, 80]), image(clipped), image(repeated), Uint8Array.from([0, 1, 0])), outsideUnion: [] })
+
+test('画法不同差出的几个色阶不算变，少画了东西照样看得出来；Mac 上一个色阶也不放过 (#885)', () => {
+  const before = image([80, 80, 80]), clipped = image([92, 93, 80])
+  assert.deepEqual([...evened(before, clipped, 12).bytes], [...image([80, 93, 80]).bytes])
+  assert.deepEqual([...evened(before, clipped, 0).bytes], [...clipped.bytes])
+  assert.deepEqual([...clipped.bytes], [...image([92, 93, 80]).bytes], '原来的截图不动，留证据用')
+})
 
 test('two levels are allowed only on proven translucent ink', () => {
   const report = compare([80, 82, 80])

@@ -1,0 +1,42 @@
+{
+  "groups": [
+    {
+      "why": "Linux 上的字和 Mac 不是同一套，字宽、行高不同：位置和大小差 1 像素以内",
+      "batch": true,
+      "both": {
+        "/menu/zoom/words/at/0": 12.8438,
+        "/rest/zoomLook/words/at/0": 12.8438,
+        "/zoomHovered/0/words/at/0": 12.8438,
+        "/zoomHovered/1/point/0": 25.0313
+      }
+    },
+    {
+      "why": "Linux 上的字和 Mac 不是同一套，字宽、行高不同：跟着一整行字或好几行字走的位置和大小",
+      "both": {
+        "/menu/zoom/words/at/2": 34.3125,
+        "/rest/zoomLook/words/at/2": 34.3125,
+        "/zoomHovered/0/words/at/2": 34.3125,
+        "/zoomHovered/1/at/2": 93.9375,
+        "/zoomInHint/at/0": -22,
+        "/zoomInHint/at/2": 84.0938
+      }
+    },
+    {
+      "why": "Linux 的 WebKit 不认苹果的系统字样，样式表里只给苹果的那一段不生效：文字的渲染方式和旧版一样（#708）",
+      "both": {
+        "/backHovered/0/words/text-rendering": "〈和旧版一样〉",
+        "/far/back/words/text-rendering": "〈和旧版一样〉",
+        "/menu/menu/rows/0/7": "〈和旧版一样〉",
+        "/menu/menu/rows/1/7": "〈和旧版一样〉",
+        "/menu/menu/rows/2/7": "〈和旧版一样〉",
+        "/menu/menu/rows/3/7": "〈和旧版一样〉",
+        "/menu/menu/rows/4/7": "〈和旧版一样〉",
+        "/menu/zoom/words/text-rendering": "〈和旧版一样〉",
+        "/pen/hovered/0/words/text-rendering": "〈和旧版一样〉",
+        "/pen/shown/1/words/text-rendering": "〈和旧版一样〉",
+        "/rest/zoomLook/words/text-rendering": "〈和旧版一样〉",
+        "/zoomHovered/0/words/text-rendering": "〈和旧版一样〉"
+      }
+    }
+  ]
+}

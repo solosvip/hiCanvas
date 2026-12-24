@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { holdCameraLayouts } from './camera-layout-guard.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 const until = async predicate => {
   const deadline = Date.now() + 15000
@@ -52,7 +53,9 @@ export async function cameraSmoke(target, output, { persistent = false } = {}) {
   const settled = () => until(async () => !(await state()).needsFrame)
   await reset(); await key('h'); check((await state()).toolId === 'hand', 'H 没有切换手形')
   const before = await state()
-  await pointer('mouseDown', 400, 300); await pointer('mouseMove', 440, 320); await pointer('mouseUp', 440, 320)
+  await pointer('mouseDown', 400, 300)
+  // Let go within 100 ms of its last move, the board slides on (engine/interaction/camera-pan.js).
+  await contents.sendTogether([{ type: 'mouseMove', x: 440, y: 320 }, { type: 'mouseUp', x: 440, y: 320 }])
   await settled(); const hand = await state()
   check(hand.camera.x > 40 && hand.camera.y > 20 && hand.revision === before.revision, '手形惯性未生效或错误提交')
   await key('v'); await reset()
@@ -98,7 +101,7 @@ export async function cameraSmoke(target, output, { persistent = false } = {}) {
     await pointer('mouseUp', 60, 50); await until(async () => !(await state()).submitting)
     const saved = await state(), x = saved.selectedShapes[0].x
     check(x === 20, '撤销被拒后松手没有保存原拖动')
-    await new Promise(resolve => { contents.once('did-finish-load', resolve); contents.reload() }); await until(async () => (await state())?.ready)
+    await new Promise(resolve => { contents.once('did-finish-load', resolve); contents.reload() }); await untilDrawn(evaluate)
     await key('z', ['meta']); await until(async () => (await state()).revision !== saved.revision && !(await state()).submitting)
     await reset(); await pointer('mouseDown', 40, 40); await pointer('mouseUp', 40, 40)
     check((await state()).selectedShapes[0].x === 0, '页面刷新后撤销未恢复之前位置')

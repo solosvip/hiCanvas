@@ -9,7 +9,7 @@ import { memoryHost, shape } from './fixtures/editor-session-fixture.mjs'
 // The board's clipboard in the Swift shell (#635), on a stand-in window: WebKit gives the page what
 // is on the clipboard only in the paste event of the system's paste, so the page never reads it
 // itself; the page's own 粘贴 asks the shell for the system's paste, ⌘V is left to the menu's.
-function shellWindow(t, { shellPaste = async () => {}, copies = true } = {}) {
+function shellWindow(t, { shellPaste = async () => {}, asPressed, copies = true, transport = {} } = {}) {
   const view = new EventTarget(), doc = new EventTarget(), timers = [], put = []
   let htmlRead = 0
   view.navigator = Object.defineProperty({}, 'clipboard', { get() { throw new Error('the page must not read the clipboard itself') } })
@@ -36,18 +36,19 @@ function shellWindow(t, { shellPaste = async () => {}, copies = true } = {}) {
   }
   const reached = []
   for (const type of ['copy', 'paste']) doc.addEventListener(type, () => reached.push(type))
-  const adapter = createWindowClipboard({ host: { ownerDocument: doc }, transport: {}, shellPaste: () => shellPaste({ fire, clipboardEvent }) })
-  return { adapter, view, doc, fire, clipboardEvent, timers, put, reached, htmlRead: () => htmlRead }
+  const page = { view, doc, fire, clipboardEvent, timers, put, reached, htmlRead: () => htmlRead, let: value => { copies = value } }
+  const shell = { shellPaste: () => shellPaste(page), ...asPressed && { asPressed: act => asPressed(act, page) } }
+  return { ...page, adapter: createWindowClipboard({ host: { ownerDocument: doc }, transport, ...shell }) }
 }
 
-async function board(t, adapter) {
+async function board(t, adapter, options) {
   const host = memoryHost()
   await host.remote([shape('one', { x: 100, y: 160, props: { w: 100, h: 80 } }), shape('two', { x: 340, y: 260, props: { w: 80, h: 120 } })])
   const session = await createEditorSession({ transport: host.transport, actor: 'ui:discrete' })
   t.after(() => session.dispose())
   const ui = createCanvasInteraction({ session, camera: { x: 0, y: 0, z: 1 }, viewport: { w: 1000, h: 700 }, clipboard: adapter.port, boardId: 'synthetic' })
   t.after(() => ui.dispose())
-  const detach = adapter.attach(ui); t.after(detach)
+  const detach = adapter.attach(ui, options); t.after(detach)
   ui.setInputContext({ owner: 'canvas' })
   return { ui, session, host, pastes: () => host.commits.filter(commit => commit.commands[0].type === 'paste_content').length }
 }
@@ -99,6 +100,107 @@ test('Swift 外壳：复制把格式原样放进页面自己的复制事件；We
   other.ui.select('all')
   await assert.rejects(other.ui.runAction('copy'), /再复制一次/)
   assert.deepEqual(late.put, [])
+})
+
+test('过了 WebKit 给的那一秒才拿到要复制的内容：请外壳代按一下，照样进剪贴板（#835）', async t => {
+  // The page may copy only while the shell runs its script.
+  const pressing = async (act, page) => {
+    await null
+    page.let(true)
+    try { return act() } finally { page.let(false) }
+  }
+  const late = shellWindow(t, { copies: false, asPressed: pressing })
+  const { ui } = await board(t, late.adapter)
+  ui.select('all')
+  assert.equal((await ui.runAction('copy')).status, 'copied')
+  assert.deepEqual(late.put.map(([type]) => type), ['text/plain', 'text/html'])
+  assert.deepEqual(late.reached, [])
+  const failed = await board(t, shellWindow(t, { asPressed: async () => { throw new Error('synthetic') } }).adapter)
+  failed.ui.select('all')
+  await assert.rejects(failed.ui.runAction('copy'), /再复制一次/)
+})
+
+// A board whose copies are packed by the service, one after another, each once the test lets it go.
+async function packing(t, options) {
+  const packs = []
+  const copyContent = ({ snapshot, ids, boardId }) => new Promise((resolve, reject) => packs.push({
+    done: () => resolve(createClipboardContent(snapshot, ids, { boardId })), fail: () => reject(new Error('synthetic')),
+  }))
+  const page = shellWindow(t, { transport: { copyContent } }), one = await board(t, page.adapter, options)
+  const count = () => one.session.store.allRecords().filter(record => record.typeName === 'shape').length
+  const settle = async () => { for (let i = 0; i < 40; i++) { await one.session.whenIdle(); await new Promise(resolve => setTimeout(resolve, 0)) } }
+  return { ...one, page, packs, count, settle }
+}
+const earlier = { 'text/plain': '剪贴板里原来的字' }
+
+test('复制的内容还在打包时按 ⌘V：等它放上剪贴板再贴，贴的是刚复制的，不是原来的（#835）', async t => {
+  const { ui, page, packs, count, settle } = await packing(t)
+  ui.select('all')
+  ui.runAction('copy')
+  assert.equal(page.fire(page.clipboardEvent('paste', earlier)).defaultPrevented, true)
+  await settle()
+  assert.equal(count(), 2, '还没复制完，先不贴')
+  packs[0].done()
+  await settle()
+  assert.equal(count(), 4)
+  assert.equal(ui.state.get().selectedIds.length, 2)
+})
+
+test('那次复制没成：后面的粘贴不做，不把原来的内容贴上来（#835）', async t => {
+  const { ui, page, packs, count, settle } = await packing(t)
+  ui.select('all')
+  ui.runAction('copy').catch(() => {})
+  page.fire(page.clipboardEvent('paste', earlier))
+  await settle()
+  packs[0].fail()
+  await settle()
+  assert.equal(count(), 2)
+  // What is pasted after that is what the clipboard has.
+  page.fire(page.clipboardEvent('paste', earlier))
+  await settle()
+  assert.equal(count(), 3)
+})
+
+test('复制还没完时又复制别的、再从菜单剪切：一样样做完，剪贴板上是最后那次的（#835）', async t => {
+  const { ui, page, packs, count, settle } = await packing(t)
+  const press = key => ui.dispatch({ type: 'key_down', time: performance.now(), key, metaKey: true })
+  ui.select('all')
+  press('c')
+  for (const [type, buttons] of [['pointer_down', 1], ['pointer_up', 0]]) {
+    ui.dispatch({ type, time: performance.now(), pointerId: 1, button: 0, buttons, point: { x: 200, y: 200 } })
+  }
+  assert.deepEqual(ui.state.get().selectedIds, ['shape:one'])
+  assert.equal(press('c'), true)
+  await settle()
+  assert.equal(packs.length, 1)
+  assert.equal(page.fire(page.clipboardEvent('cut')).defaultPrevented, true)
+  packs[0].done()
+  await settle()
+  assert.equal(packs.length, 2)
+  packs[1].done()
+  await settle()
+  packs[2].done()
+  await settle()
+  assert.equal(count(), 1)
+  assert.equal(page.put.filter(([type]) => type === 'text/html').length, 3)
+})
+
+test('连着按两次 ⌘V 贴两份；贴进来的文件还在上传，再贴的照样收下', async t => {
+  const batches = [], { page, count, settle } = await packing(t, { onFiles: files => { batches.push(files); return new Promise(() => {}) } })
+  page.fire(page.clipboardEvent('paste', earlier))
+  page.fire(page.clipboardEvent('paste', earlier))
+  await settle()
+  assert.equal(count(), 4)
+  const file = new File(['synthetic'], 'synthetic.png', { type: 'image/png' })
+  for (let i = 0; i < 2; i++) {
+    const event = page.clipboardEvent('paste')
+    event.clipboardData.files = [file]
+    assert.equal(page.fire(event).defaultPrevented, true)
+  }
+  assert.equal(batches.length, 2)
+  page.fire(page.clipboardEvent('paste', earlier))
+  await settle()
+  assert.equal(count(), 5)
 })
 
 test('⌘V、⌘⇧V 留给外壳的菜单；⌘⇧V 后一秒内的粘贴事件只贴字；菜单的复制、剪切、粘贴一直可用', async t => {

@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { untilDrawn } from './wait-ready.mjs'
 
 // Native input on the board of outlines, and its canvas of lines and handles read
 // back. Every number the checks compare with is a pixel of the legacy overlay
@@ -9,7 +11,23 @@ import { setTimeout as delay } from 'node:timers/promises'
 // read 2026-12-16 (the user took its drawing that day, #623). SHARED is one of them:
 // lines that lie on each other in one path add up there, so the edge two touching
 // objects share is full where one line is LINE.
-export const LINE = 191, LINE_AND_BOX = 239, SHARED = 255
+// The cloud's Linux machines draw this canvas with the processor (#918), and a few pixels come out otherwise: round and
+// slanting edges are a little softer or harder, and lines that lie on each other in one path add nothing there. Where that
+// changes a reading, here() gives Linux's own, and outlines-on-linux.json the pixels of a row, under its name: read
+// 2026-12-23, only those outside the row's tolerance. After a merge the same checks run on a Mac too.
+const linux = process.platform === 'linux'
+export const here = (onMac, onLinux) => linux ? onLinux : onMac
+export const LINE = 191, LINE_AND_BOX = 239, SHARED = here(255, LINE)
+const ownRows = linux ? JSON.parse(readFileSync(new URL('./outlines-on-linux.json', import.meta.url), 'utf8')) : {}
+
+// 'offset:red,green,blue,alpha', a run of alike ones as 'first-last': pixel → colour.
+export function rowPixels(words = '', into = new Map()) {
+  for (const run of words.split(' ').filter(Boolean)) {
+    const [where, value] = run.split(':'), [first, last = first] = where.split('-').map(Number)
+    for (let i = first; i <= last; i++) into.set(i, value.split(',').map(Number))
+  }
+  return into
+}
 export const VIEW = { width: 1280, height: 800 }, BOARD = [60, 700]
 
 // The first corner of what is selected, off the canvas it is painted on: the colour
@@ -34,6 +52,7 @@ export function createOutlinesProbe(target, output) {
   const down = async (x, y, extra) => { await mouse('mousePressed', x, y, { buttons: 1, ...extra }); await flush() }
   const up = async (x, y, extra) => { await mouse('mouseReleased', x, y, extra); await flush() }
   const click = async (x, y, extra) => { await move(x, y, extra); await down(x, y, extra); await up(x, y, extra) }
+  const double = async (x, y) => { await contents.doubleClick(x, y); await flush() }
   const drag = async points => { for (const [x, y] of points) await move(x, y, { button: 'left', buttons: 1 }) }
   const key = async (type, keyCode, modifiers = []) => { contents.sendInputEvent({ type, keyCode, modifiers }); await delay(20); await flush() }
   const press = async (keyCode, modifiers) => { await key('keyDown', keyCode, modifiers); await key('keyUp', keyCode, modifiers) }
@@ -43,7 +62,17 @@ export function createOutlinesProbe(target, output) {
   // from a copy: a canvas that is read itself is rasterised differently from then
   // on (a corner 163 instead of 202), and nobody sees that one.
   const READ = `const canvas=document.querySelector('[data-canvas-outlines]'),shown=getComputedStyle(canvas).visibility==='visible',copy=shown?Object.assign(document.createElement('canvas'),{width:canvas.width,height:canvas.height}).getContext('2d',{willReadFrequently:true}):null,image=copy?(copy.drawImage(canvas,0,0),copy.getImageData(0,0,canvas.width,canvas.height)):null,at=(x,y)=>image?image.data[(y*image.width+x)*4+3]:0`
-  const alphas = points => evaluate(`(()=>{${READ};return ${JSON.stringify(points)}.map(([x,y])=>at(x,y))})()`)
+  // Of a few pixels, only the part they lie in is copied: whole, at four pixels to the CSS pixel, it is 65 MB each time.
+  const alphas = points => evaluate(`(() => {
+    const points = ${JSON.stringify(points)}, canvas = document.querySelector('[data-canvas-outlines]')
+    if (getComputedStyle(canvas).visibility !== 'visible') return points.map(() => 0)
+    const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)], left = Math.min(...xs), top = Math.min(...ys)
+    const width = Math.max(...xs) - left + 1, height = Math.max(...ys) - top + 1
+    const copy = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d', { willReadFrequently: true })
+    copy.drawImage(canvas, -left, -top)
+    const { data } = copy.getImageData(0, 0, width, height)
+    return points.map(([x, y]) => data[((y - top) * width + x - left) * 4 + 3])
+  })()`)
   const ink = (x0 = 0, y0 = 0, x1 = VIEW.width, y1 = VIEW.height) => evaluate(`(()=>{${READ};let sum=0;if(image)for(let y=${y0};y<${y1};y++)for(let x=${x0};x<${x1};x++)sum+=at(x,y);return sum/255})()`)
   // Colours too: 'offset:red,green,blue,alpha', a run of alike ones as 'first-last',
   // empty ones left out. The readings were taken in the same words.
@@ -58,8 +87,7 @@ export function createOutlinesProbe(target, output) {
   // Reading a canvas once has it painted without the GPU from then on, so most of
   // the legacy's round edges have a softness of their own: those pixels are 'soft'.
   async function row(x, y, dx, dy, expected, message, { tolerance = 2, soft = [] } = {}) {
-    const wanted = new Map()
-    for (const run of expected.split(' ').filter(Boolean)) { const [where, value] = run.split(':'), [first, last = first] = where.split('-').map(Number); for (let i = first; i <= last; i++) wanted.set(i, value.split(',').map(Number)) }
+    const wanted = rowPixels(ownRows[message], rowPixels(expected))
     const length = Math.max(...wanted.keys()) + 1, actual = await colors(x, y, dx, dy, length)
     results.pixels += length
     actual.forEach((value, i) => {
@@ -87,7 +115,7 @@ export function createOutlinesProbe(target, output) {
   async function load(name, theme = 'light') {
     const url = new URL(contents.getURL()); url.search = `?gallery=outlines&outlinesCase=${name}&theme=${theme}&edgeScrolling=0&reduceMotion=1`
     await target.loadURL(url.href)
-    for (const end = Date.now() + 15000; ;) { const value = await state(); if (value?.error) throw new Error(value.error); if (value?.ready) break; check(Date.now() < end, `${name} 未就绪`); await delay(20) }
+    await untilDrawn(evaluate)
     await evaluate("document.head.append(Object.assign(document.createElement('style'),{textContent:'body > :not(#canvas):not([data-outlines-keep]){visibility:hidden}'}));document.querySelector('#canvas').focus();void 0"); await reset()
   }
   async function shot(name) {
@@ -103,17 +131,18 @@ export function createOutlinesProbe(target, output) {
   const tap = async (x, y) => { await touch('touchStart', [[x, y]]); await touch('touchEnd', []); await delay(320); await flush() }
   async function attached(work) {
     contents.debugger.attach('1.3')
-    const painting = setInterval(() => contents.invalidate(), 30)
     try {
       await contents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true }); await metrics(1)
       await contents.debugger.sendCommand('Performance.enable')
       return await work()
     } finally {
-      clearInterval(painting)
       await contents.debugger.sendCommand('Emulation.setTouchEmulationEnabled', { enabled: false }).catch(() => {})
       await contents.debugger.sendCommand('Emulation.clearDeviceMetricsOverride').catch(() => {}); contents.debugger.detach()
     }
   }
   const fingers = enabled => contents.debugger.sendCommand('Emulation.setTouchEmulationEnabled', { enabled })
-  return { contents, evaluate, results, READ, flush, state, check, equal, near, metrics, mouse, move, down, up, click, drag, key, press, wheel, camera, alphas, ink, row, strengths, across, drawn, box, blank, shows, reset, load, shot, seen, touch, tap, fingers, attached }
+  return {
+    contents, evaluate, results, READ, flush, state, check, equal, near, metrics, mouse, move, down, up, click, double, drag, key, press, wheel, camera,
+    alphas, ink, row, strengths, across, drawn, box, blank, shows, reset, load, shot, seen, touch, tap, fingers, attached,
+  }
 }

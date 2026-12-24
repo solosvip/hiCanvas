@@ -14,7 +14,7 @@ import { appeared, centre, pointerSteps, reloaded, still } from './steps.mjs'
 // open, is it remembered. In both themes. The same steps run on the old interface, to take the
 // readings kept in main-menu-readings.json, and on the new editor, to check it against them; parts
 // are found by the old app's test ids, which the new one keeps. Rows whose words are each
-// interface's own (#434) make their menus' widths their own (readings-parts.mjs).
+// interface's own (#434) make their menus' widths their own (readings-parts.mjs). In stages (stages.mjs).
 
 // Runs in the page, given the parts' helpers (scenario.mjs): what the steps read.
 const mainMenu = parts => {
@@ -172,27 +172,30 @@ export function menuSteps(driver) {
   return { read, move, at, click, key, letter, choose, drag, fixedText, closeMenu, openMenu, rest, through, start, reload, centre, away }
 }
 
-export async function readMainMenu(driver, { theme = 'light' } = {}) {
+export async function readMainMenu(driver, { theme = 'light', stage }) {
   const r = {}, s = menuSteps(driver)
-  const { read, move, at, click, key, letter, choose, drag, fixedText, closeMenu, openMenu, rest, through } = s
   // A row of 编辑 or 视图 chosen: whether the menu is still open and where the focus is.
   const pick = async (sub, id) => {
-    await openMenu()
-    await rest(`main-menu-sub.${sub}`, 2)
-    await move(await at(`main-menu.${id}`))
-    await click(`main-menu.${id}`)
-    return [await read('t => t.open()'), await read('t => t.active()')]
+    await s.openMenu()
+    await s.rest(`main-menu-sub.${sub}`, 2)
+    await s.move(await s.at(`main-menu.${id}`))
+    await s.click(`main-menu.${id}`)
+    return [await s.read('t => t.open()'), await s.read('t => t.active()')]
   }
-  const shapes = () => read('t => t.shapes()')
+  // Something changed (moved there and back), so that both have something to undo.
+  const changed = async () => { await s.choose(first); await s.key('ArrowRight'); await s.key('ArrowLeft'); await s.choose(away) }
   await s.start(theme)
+  await mainMenuStages[stage].walk(r, { ...s, pick, changed, shapes: () => s.read('t => t.shapes()') })
+  return r
+}
+
+async function readRows(r, { read, move, at, choose, through, pick, changed, shapes }) {
   r.button = { ...await read("t => t.look('main-menu.button')"), title: await read("t => t.find('main-menu.button').title") }
   await move(await at('main-menu.button'), 900)
   r.hovered = { look: await read("t => t.look('main-menu.button')"), hint: await read("t => t.tooltip('main-menu.button')") }
   await move(away, 300)
 
-  // Something changed (moved there and back), so that both have something to undo.
-  await choose(first)
-  await key('ArrowRight'); await key('ArrowLeft'); await choose(away)
+  await changed()
   r.none = { top: await through([]) }
   for (const path of submenus) r.none[path.join(' > ')] = await through(path)
   await choose(first)
@@ -200,7 +203,10 @@ export async function readMainMenu(driver, { theme = 'light' } = {}) {
   // 复制副本 chooses the copy, which 删除 then takes away.
   r.duplicated = [...await pick('edit-button', 'duplicate'), await shapes()]
   r.deleted = [...await pick('edit-button', 'delete'), await shapes()]
-  await choose(away); await choose(first)
+}
+
+async function readSeveral(r, { read, letter, choose, through, pick, changed }) {
+  await changed(); await choose(first)
   await choose(second, 8)
   r.two = await through(['edit-button'])
   await letter('a', 4)
@@ -213,8 +219,9 @@ export async function readMainMenu(driver, { theme = 'light' } = {}) {
   r.unlockedBy = await pick('edit-button', 'unlock-all')
   await choose(away); await choose(first)
   r.unlocked = await read("t => t.lit('quick-actions.delete')")
-  await choose(away)
+}
 
+async function readTextAndFrame(r, { read, key, letter, choose, drag, fixedText, openMenu, through, pick, shapes }) {
   // A text of fixed width below the shapes (#549, E07): 编辑 has 自动大小 (the old one's 切换自动大小),
   // which makes it follow its words, the row gone after; then it is chosen again and taken away.
   // Then a frame, just drawn and so chosen: 编辑 has 移除画框 (⌘⇧F), and without anything in it no
@@ -236,8 +243,9 @@ export async function readMainMenu(driver, { theme = 'light' } = {}) {
   for (const name of ['ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'Escape']) {
     await key(name); r.keys.push([name, await read('t => t.active()'), await read('t => t.open()')])
   }
-  await choose(away)
+}
 
+async function readEmptied(r, { read, click, choose, closeMenu, openMenu, rest, through, pick, shapes }) {
   const zoom = () => read('t => t.zoom()')
   r.zoomIn = [...await pick('view-button', 'zoom-in'), await zoom()]
   r.zoomReset = [...await pick('view-button', 'zoom-to-100'), await zoom()]
@@ -261,5 +269,11 @@ export async function readMainMenu(driver, { theme = 'light' } = {}) {
   await click(centre(again))
   await closeMenu()
   await choose(away)
-  return r
+}
+
+export const mainMenuStages = {
+  rows: { seconds: 8, walk: readRows, gives: ['button', 'hovered', 'none', 'one', 'duplicated', 'deleted'] },
+  several: { seconds: 10, walk: readSeveral, gives: ['two', 'grouped', 'group', 'ungrouped', 'lockedBy', 'locked', 'unlockedBy', 'unlocked'] },
+  texts: { seconds: 12, walk: readTextAndFrame, gives: ['fixedText', 'autoSized', 'textRemoved', 'frame', 'frameRemoved', 'keys'] },
+  emptied: { seconds: 10, walk: readEmptied, gives: ['zoomIn', 'zoomReset', 'selectAll', 'cleared', 'empty', 'transparent'] },
 }

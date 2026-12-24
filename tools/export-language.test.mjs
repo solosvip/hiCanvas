@@ -51,7 +51,7 @@ function exporting(name, language) {
     session: { store: { get: id => store.get(id), allRecords: () => [...store.values()] } }, document: 'window', host: 'board', theme: () => 'light',
     channel: {
       saveExport: async file => { saved.push(file); return { ok: true, directoryName: file.directoryName } },
-      prepareSlides: async written => ({ pages: written.map(page => page.html), playerScript: player }),
+      prepareSlide: async ({ html }) => ({ page: html, playerScript: player }),
     },
     language,
   })

@@ -6,9 +6,10 @@ import { startInteractionPreview } from './service.mjs'
 import { rasterFiles, animatedImage } from './image-fixtures.js'
 import { base64 as webm } from './video-data-grid-webm.js'
 import { svgFiles, svg } from './svg-fixtures.js'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
+import { partFolder } from './native-part.mjs'
 
-const root = fileURLToPath(new URL('../../', import.meta.url)), output = resolve(root, '.scratch/image-check')
+const root = fileURLToPath(new URL('../../', import.meta.url)), output = partFolder(resolve(root, '.scratch/image-check'))
 const args = process.argv.slice(2)
 if (args.length && (args.length !== 2 || args[0] !== '--port')) throw new Error('用法：node tools/renderer-preview/image-check.mjs --port 43397')
 await mkdir(output, { recursive: true })

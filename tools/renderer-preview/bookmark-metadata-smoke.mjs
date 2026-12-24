@@ -2,14 +2,15 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { resizePage, tabModifiers as tab } from './embeds-page.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 const check = (value, message) => { if (!value) throw new Error(message) }
 const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value
 const signature = records => JSON.stringify(canonical([...records].sort((a, b) => a.id.localeCompare(b.id))))
 
-// Same guarded window as the embeds walk before it. Only the
+// Same guarded window as the other embeds walks, at the address of its board. Only the
 // fixed metadata client's fetch dependency is replaced, never its UI/engine.
-export async function bookmarkMetadataSmoke(window, output) {
+export async function bookmarkMetadataSmoke(window, output, address) {
   const wc = window.webContents, evaluate = code => wc.executeJavaScript(code), stages = []
   const state = () => evaluate('window.__HICANVAS_RENDERER_PREVIEW__.getState()')
   const flush = () => evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
@@ -44,9 +45,9 @@ export async function bookmarkMetadataSmoke(window, output) {
   const target = (s, id) => s.embedRecords.find(r => r.id === id)
   const asset = (s, id) => target(s, target(s, id).props.assetId)
   const unchanged = (before, after, message) => check(signature(before.embedRecords) === signature(after.embedRecords) && before.commitCalls === after.commitCalls, message)
-  const url = new URL(wc.getURL()); url.searchParams.set('gallery', 'embed-editing'); url.searchParams.set('embedCase', 'bookmarks')
-  await resizePage(window, 1280, 800); await window.loadURL(url.href)
-  const initial = await until(s => s.ready, '书签夹具')
+  await resizePage(window, 1280, 800); await window.loadURL(address)
+  await untilDrawn(evaluate)
+  const initial = await state()
   check(initial.bookmarkRequests.length === 0 && initial.commitCalls === 0, '打开画板自行抓取或写入')
   await record('initial-no-fetch')
 

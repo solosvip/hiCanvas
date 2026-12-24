@@ -1,4 +1,4 @@
-import { appeared, middle, pointerSteps, still } from './steps.mjs'
+import { appeared, middle, pointerSteps, still, workedOut } from './steps.mjs'
 import { catchRequests, panelLook } from './generation-panel-scenario.mjs'
 import { catchAgent } from './draft-panel-scenario.mjs'
 
@@ -55,7 +55,8 @@ const filmParts = () => {
 
 // The parts of a gesture held from the moment they start, so that on a busy machine it has not run out before it
 // is read (#733): each is read at the same moments of it as before.
-const held = 'form[aria-label="AI 影片生成"] [role="group"] button svg g[class] { animation-play-state: paused !important }'
+const icons = 'form[aria-label="AI 影片生成"] [role="group"] button svg g[class]'
+const held = `${icons} { animation-play-state: paused !important }`
 const hold = css => { const style = document.createElement('style'); style.id = 'gesture-held'; style.textContent = css; document.head.append(style) }
 const begun = index => document.querySelectorAll('form[aria-label="AI 影片生成"] [role="group"] button')[index]
   .querySelector('svg g[class]').getAnimations().length > 0
@@ -77,7 +78,8 @@ const gesture = index => {
 export async function readFilmPanel(driver, { theme, out = {} }) {
   const steps = pointerSteps(driver, { letter: 150, key: 150 })
   const look = () => driver.run(`({ ...(${panelLook})(${JSON.stringify(names)}), film: (${filmParts})() })`)
-  const settle = async () => { await still(driver); return look() }
+  // The style buttons' icons, moved by the pointer, are had worked out again before they are read (steps.mjs).
+  const settle = async () => { await still(driver); await workedOut(driver, icons); return look() }
   const type = async text => { await driver.cdp('Input.insertText', { text }); return settle() }
   const point = name => middle(driver, `document.querySelector('[aria-label="${name}"]')`)
   const stylePoint = index => middle(driver, `document.querySelectorAll('form[aria-label="AI 影片生成"] [role="group"] button')[${index}]`)
@@ -141,9 +143,7 @@ export async function readFilmPanel(driver, { theme, out = {} }) {
   const add = await point('选择参考图')
   await steps.choose(add)
   await driver.run('window.__choose(1, "image/png")')
-  // The row has moved under a still pointer: stirred where it is, as the old one showed that at once and WebKit
-  // does only now and then until the pointer moves (#716).
-  await steps.move(add)
+  await steps.stir(add)
   out.chosen = await settle()
   await steps.choose(await point(names.prompt))
   await steps.key('Enter')

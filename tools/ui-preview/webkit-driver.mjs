@@ -1,5 +1,5 @@
 // A window of the interface driven the way a person would drive it (#437): the few things a
-// scenario asks of it (run, wait, mouse, click, key, cdp, refused, close), over a page of
+// scenario asks of it (run, wait, mouse, click, doubleClick, key, cdp, refused, close), over a page of
 // Playwright's WebKit (tools/webkit-page.mjs). Pointer and keys go in through its input protocol,
 // so hover, focus rings, hints and menus behave as they do for real. Its debugger commands are the
 // ones webkit-page.mjs turns into Playwright's, and these for a frame of its own: Chromium, which
@@ -10,12 +10,16 @@
 // loopback port under *.localhost, where generated pages are shown); anything else is refused and
 // listed.
 import { newWebKitPage, quietKey } from '../webkit-page.mjs'
+import { askOutside } from '../webkit-requests.mjs'
 
 const wait = ms => new Promise(done => setTimeout(done, ms))
 
-// Whether a request may go: to the page's own service, or with `pages` to the content host.
-export const allowed = (url, base, pages) => [base, base.replace(/^http/, 'ws'), 'data:', 'blob:'].some(start => url.startsWith(start))
-  || pages && /^(?:http|ws):\/\/[a-z0-9-]+\.localhost:\d+\//.test(url)
+// Where a request may go, as the source of a regular expression: to the page's own service, or with `pages` to the content host.
+const insideOf = (base, pages) => {
+  const service = `(?:http|ws)${RegExp.escape(base.replace(/^http/, ''))}`
+  return [service, 'data:', 'blob:', ...pages ? ['(?:http|ws)://[a-z0-9-]+\\.localhost:\\d+/'] : []].join('|')
+}
+export const allowed = (url, base, pages) => new RegExp(`^(?:${insideOf(base, pages)})`).test(url)
 
 // The frames of `page` (Playwright's) as Chromium's targets, each named once by a number of its own.
 export function frameTargets(page) {
@@ -77,6 +81,8 @@ export function webKitDriver({ page, playwright }, { refused = [], close, asReco
     async click(x, y) {
       await driver.mouse('mouseMoved', x, y); await driver.mouse('mousePressed', x, y); await driver.mouse('mouseReleased', x, y); await driver.rest(250)
     },
+    // Both clicks sent at once (webkit-page.mjs), the second saying it is one, as a person's does.
+    async doubleClick(x, y) { await page.doubleClick(x, y, { clickCount: 2 }) },
     async key(key, code, modifiers = 0, { vk = 0, together = false } = {}) {
       if (asRecorded && typesText(key, modifiers)) {
         // In the same queue as the rest: after what was asked before it.
@@ -97,11 +103,12 @@ export function webKitDriver({ page, playwright }, { refused = [], close, asReco
 
 // A page on `browser` (Playwright's WebKit) opened at `url`: `width` by `height` at one pixel per
 // point, no permissions (WebKit gives none unless asked), ready once `ready` (a script) is true. `init` is a
-// script added before the page loads, `pace` changes how the driver waits (english-pace.mjs).
+// script added before the page loads, `pace` changes how the driver waits (page-clock.mjs).
 export async function openWebKitDriver(browser, { url, base, width = 1440, height = 900, ready, pages = false, asRecorded = false, init, pace }) {
-  const opened = await newWebKitPage(browser, { width, height }), refused = []
+  // The old readings are in Chinese, and a page loaded again asks the machine for its language: Chinese, whichever that is.
+  const opened = await newWebKitPage(browser, { width, height, ...asRecorded && { locale: 'zh-CN' } }), refused = []
   try {
-    await opened.context.route(() => true, route => {
+    await askOutside(opened, insideOf(base, pages), route => {
       const address = route.request().url()
       if (allowed(address, base, pages)) return route.continue()
       refused.push(address)

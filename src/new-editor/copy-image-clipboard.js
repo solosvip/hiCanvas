@@ -1,8 +1,11 @@
 import { appError, appFault } from '../app-language.js'
 
 // The image sink only writes. Object packets, clipboard reads and rollback
-// belong to other capabilities and never enter this adapter.
-export function createCopyImageClipboard({ navigator = globalThis.navigator, ClipboardItem = globalThis.ClipboardItem, Blob = globalThis.Blob } = {}) {
+// belong to other capabilities and never enter this adapter. `asPressed`: the picture is drawn
+// first, which may take longer than the page may write after the key (./as-pressed.js, #835).
+export function createCopyImageClipboard({
+  navigator = globalThis.navigator, ClipboardItem = globalThis.ClipboardItem, Blob = globalThis.Blob, asPressed = act => act(),
+} = {}) {
   const availability = ({ format = 'png' } = {}) => format === 'svg'
     ? typeof navigator?.clipboard?.writeText === 'function' ? null : 'clipboard-unavailable'
     : typeof navigator?.clipboard?.write === 'function' && typeof ClipboardItem === 'function' && typeof Blob === 'function' ? null : 'clipboard-unavailable'
@@ -17,11 +20,11 @@ export function createCopyImageClipboard({ navigator = globalThis.navigator, Cli
     if (format === 'svg') {
       const text = new TextDecoder('utf-8', { fatal: true }).decode(result.bytes)
       signal?.throwIfAborted()
-      await navigator.clipboard.writeText(text)
+      await asPressed(() => navigator.clipboard.writeText(text))
     } else {
       const item = new ClipboardItem({ 'image/png': new Blob([result.bytes], { type: 'image/png' }) })
       signal?.throwIfAborted()
-      await navigator.clipboard.write([item])
+      await asPressed(() => navigator.clipboard.write([item]))
     }
   }
   return Object.freeze({ write, availability })

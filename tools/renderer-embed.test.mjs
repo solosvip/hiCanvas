@@ -2,7 +2,7 @@ import './test-sandbox.mjs'
 import './renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { describeEmbed, loadEmbedHtml, EMBED_FRAME_ATTRIBUTES } from '../renderer/embed-content.js'
+import { describeEmbed, loadEmbedHtml, writePicturesIn, EMBED_FRAME_ATTRIBUTES } from '../renderer/embed-content.js'
 import { getShapeBounds, shapeToPagePoint } from '../renderer/geometry.js'
 import { topAt } from './top-at.mjs'
 import { createCanvasStore } from '../model/index.js'
@@ -73,16 +73,31 @@ test('嵌入框的权限里不写浏览器不认识的词：WebKit 不认投屏�
   } finally { globalThis.document = before }
 })
 
-test('本机图片去重内联，缺图保留正文，取消请求不继续加载', async () => {
+test('网页照存的样子给出去，一张图也不去读；要写进图片时（导出为 HTML）去重，缺图保留地址，取消不继续（#859）', async () => {
   const image = '/c/synthetic/assets/pixel.png', html = `<h1>正文</h1><img src="${image}"><img src="https://cowart.local${image}">`, requests = []
-  const result = await loadEmbedHtml(data(html), { fetcher: async url => { requests.push(url); return new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/png' } }) } })
+  const fetcher = async url => { requests.push(url); return new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/png' } }) }
+  assert.equal(await loadEmbedHtml(data(html), { fetcher }), html)
+  assert.deepEqual(requests, [])
+  const written = await writePicturesIn(html, { fetcher })
   assert.equal(requests.length, 1)
-  assert.equal((result.match(/data:image\/png;base64,AQID/g) || []).length, 2)
-  assert.equal(await loadEmbedHtml(data(html), { fetcher: async () => new Response('', { status: 404 }) }), html)
+  assert.equal((written.match(/data:image\/png;base64,AQID/g) || []).length, 2)
+  assert.equal(await writePicturesIn(html, { fetcher: async () => new Response('', { status: 404 }) }), html)
   const controller = new AbortController(); controller.abort()
   await assert.rejects(loadEmbedHtml(data(html), { signal: controller.signal }), { name: 'AbortError' })
+  await assert.rejects(writePicturesIn(html, { signal: controller.signal }), { name: 'AbortError' })
   await assert.rejects(loadEmbedHtml(data('')), /为空/)
   await assert.rejects(loadEmbedHtml('data:text/html;base64,%%%'), /内容无法解析/)
+})
+
+test('写进图片时，本机服务地址开头的图也写进去；别的网站、别的端口的一个字都不动（#873）', async () => {
+  const image = '/c/synthetic/assets/pixel.png', here = 'http://127.0.0.1:43218'
+  const others = `<img src="http://localhost:5173${image}"><script>const all=["https://example.com${image}",cdn+"x${image}"]</script>`
+  const fetcher = async url => url === image
+    ? new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/png' } })
+    : new Response('', { status: 404 })
+  globalThis.location = { origin: here }
+  try { assert.equal(await writePicturesIn(`<img src="${here}${image}">${others}`, { fetcher }), `<img src="data:image/png;base64,AQID">${others}`) }
+  finally { delete globalThis.location }
 })
 
 test('嵌入与书签复用记录的尺寸、旋转、透明度和点中查询', () => {

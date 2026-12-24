@@ -7,13 +7,15 @@
 // The browser is Playwright's own, kept in its default cache: `npx playwright-core install webkit`
 // (on Linux with --with-deps). The test sandbox moves HOME away, so the cache is found from the
 // account's real home; nothing else of it is read.
-import { mkdirSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { userInfo } from 'node:os'
-import { extname, basename, join } from 'node:path'
+import { basename, dirname, extname, join } from 'node:path'
 import { bgra, pngPixels } from './png-pixels.mjs'
+import { cutShort } from './webkit-cut-short.mjs'
 import { layoutTimeline } from './webkit-layouts.mjs'
-import { contentScript, ownScript } from './renderer-preview/page-scripts.mjs'
+import { pageRecord } from './page-record.mjs'
+import { askStuckVideosAgain } from './stuck-videos.mjs'
+import { linuxSettings } from './webkit-on-linux.mjs'
 
 export function browserCache({ platform = process.platform, home = userInfo().homedir, env = process.env } = {}) {
   if (platform === 'darwin') return join(home, 'Library/Caches/ms-playwright')
@@ -220,14 +222,6 @@ export function dragScript({ type, x, y, files = [], items = [] }) {
 })()`
 }
 
-// Whether `text` is WebKit's word for a read of the app's own under /api/ at `origin` (the page being
-// left; none when no page is) that leaving the page cut short (#622).
-export function cutShort(text, origin) {
-  const [, address] = /^Fetch API cannot load (\S+) due to access control checks\.?$/.exec(text) ?? []
-  if (!origin || !address) return false
-  try { const url = new URL(address); return url.origin === origin && url.pathname.startsWith('/api/') } catch { return false }
-}
-
 // Electron's names for the levels of a console message.
 const levels = { error: 'error', warning: 'warning', debug: 'debug' }
 
@@ -249,15 +243,16 @@ export function electronPage(page) {
     chain = result.catch(error => { failed ??= error })
     return result
   }
-  const perform = async steps => { for (const [device, method, ...args] of steps) await page[device][method](...args) }
+  const call = ([device, method, ...args]) => page[device][method](...args)
+  const perform = async steps => { for (const step of steps) await call(step) }
   const emit = (event, ...args) => { for (const listener of listeners[event]) listener(...args) }
   // What the page says, as Electron passes it on. WebKit also writes each answer of 400 or more
   // there ("Failed to load resource: …"), which Chromium keeps to itself: those are left out, as
   // the answers themselves are there to see (session.webRequest.onCompleted).
-  // WebKit also writes a read of the app's own (/api/) that leaving the page cut short as an error
-  // ("Fetch API cannot load … due to access control checks"), where Chromium says nothing; the app
-  // takes the failure itself (side-state.js). Only that one is left out: while the main frame is going
-  // to another page (from its request to its load), same origin as the page being left, under /api/.
+  // WebKit also writes a read of the app's own that leaving the page cut short as an error ("Fetch
+  // API cannot load … due to access control checks"), where Chromium says nothing; the app takes the
+  // failure itself (side-state.js, picture-store.js). Only that one is left out: while the main frame
+  // is going to another page (from its request to its load), and only what cutShort knows.
   // A going stopped on its way (will-navigate prevented it, say) leaves the page where it was.
   let leaving = null
   const going = request => request.isNavigationRequest() && request.frame() === page.mainFrame()
@@ -369,6 +364,25 @@ export function electronPage(page) {
       }
       const steps = inputSteps(event, state); queue(() => perform(steps)).catch(() => {})
     },
+    // Not Electron's: mouse events, the modifiers of all the same, sent at once. The app tells some things by the
+    // time between two events (two presses within 400 ms are a double click: engine/interaction/click-count.js),
+    // and sent as the others are, each once the last is answered, they came further apart the busier the machine
+    // was (#852). Never two moves in a row: WebKit makes one of them.
+    sendTogether(events) {
+      const steps = events.flatMap(event => inputSteps(event, state)), mouse = ([device]) => device === 'mouse'
+      const from = steps.findIndex(mouse), to = steps.findLastIndex(mouse) + 1
+      return queue(async () => {
+        await perform(steps.slice(0, from))
+        await Promise.all(steps.slice(from, to).filter(mouse).map(call))
+        await perform(steps.slice(to))
+      })
+    },
+    // A double click so. Its second press says it is click `clickCount`: 2 as the system says of a person's, 1 to
+    // leave the counting to the app alone. With `hold` it stays down, for a drag.
+    doubleClick(x, y, { modifiers = [], clickCount = 1, hold = false } = {}) {
+      const click = count => ['mouseDown', 'mouseUp'].map(type => ({ type, x, y, clickCount: count, modifiers }))
+      return this.sendTogether([...click(1), ...click(clickCount)].slice(0, hold ? 3 : 4))
+    },
     insertText: text => queue(() => page.keyboard.insertText(text)),
     executeJavaScript: script => queue(() => page.evaluate(script)),
     // A picture of the page or of `rect` (x, y, width, height). Its PNG's bytes are the same exactly
@@ -422,48 +436,35 @@ export function electronPage(page) {
         return commands[method](params)
       }),
     },
+    // The page's size, in its turn: what is asked after it is asked of a page that has it (#883).
+    resize: (width, height) => queue(() => page.setViewportSize({ width, height })),
     // Settles once everything asked so far is done.
     settled: () => queue(() => {}),
   }
 }
 
-// Which of the project's scripts the page loaded, for choosing checks by the change (#322): WebKit
-// cannot say which lines ran, so each counts as run as a whole, as the recorder of Electron's
-// pages does with one it could not take (tools/native-coverage.mjs readCoverage). Written once its
-// context closes, however that comes: its own close or the whole browser's, which closes each
-// context before it is done; a check that closed only the browser left none.
-let pages = 0
-export function pageRecord(folder, context) {
-  if (!folder) return
-  const id = `${process.pid}w${Date.now()}n${++pages}`, loaded = new Set()
-  let content = 0
-  mkdirSync(folder, { recursive: true })
-  writeFileSync(join(folder, `started-${id}`), `${process.argv[1]}\n`)
-  context.on('response', response => {
-    if (response.request().resourceType() !== 'script' || response.status() >= 400) return
-    if (ownScript(response.url())) loaded.add(response.url())
-    else if (contentScript(response.url())) content++
-  })
-  context.once('close', () => {
-    const record = { scripts: [], lost: [...loaded], failures: [], content }
-    writeFileSync(join(folder, `page-${id}-${Date.now()}.json`), JSON.stringify(record))
-  })
-}
-
-// Playwright's WebKit, from its cache (see the top).
+// Playwright's WebKit, from its cache (see the top). On Linux, what its libraries find out as they start (the fonts
+// there are, the video plugins) they keep where the browser itself is, filled as it was installed (install-webkit.mjs):
+// in the sandbox's home, new for every check, each found it all out again, five at once on a machine and four seconds
+// each (#906).
 export async function launchWebKit() {
-  process.env.PLAYWRIGHT_BROWSERS_PATH ||= browserCache()
+  const browsers = process.env.PLAYWRIGHT_BROWSERS_PATH ||= browserCache()
   const { webkit } = await import('playwright-core')
-  return webkit.launch()
+  return webkit.launch(process.platform === 'linux' ? { env: { ...process.env, ...linuxSettings, XDG_CACHE_HOME: dirname(browsers) } } : {})
 }
 
 // A page of its own on `browser` (its own storage, as each Electron window had its own partition),
 // `width` by `height` at one pixel per point. `close` ends it; the record, when the check is
 // recorded, is written as it closes.
-export async function newWebKitPage(browser, { width = 1200, height = 800, record = process.env.HICANVAS_NATIVE_COVERAGE } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, acceptDownloads: true })
+export async function newWebKitPage(browser, { width = 1200, height = 800, locale, record = process.env.HICANVAS_NATIVE_COVERAGE } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, acceptDownloads: true, locale })
   try {
     pageRecord(record, context)
+    if (process.platform === 'linux') {
+      // For the page's side of the checks (renderer-preview/on-linux.js).
+      await context.addInitScript(() => { window.__HICANVAS_LINUX__ = true })
+      await context.addInitScript(askStuckVideosAgain)
+    }
     const page = await context.newPage()
     return { context, playwright: page, page: electronPage(page), close: () => context.close() }
   } catch (error) { await context.close(); throw error }

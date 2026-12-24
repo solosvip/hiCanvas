@@ -229,3 +229,25 @@ test('资源包拒绝重复引用、非base64、数量和字节超限，未经�
   assert.deepEqual(decodeClipboardContent(encodeClipboardContent(packed)), packed)
   assert.throws(() => executeCanvasCommands(createCanvasSnapshot(), [{ type: 'paste_content', content: packed }]), /宿主/)
 })
+
+test('太大的文件只记在哪、多大、指纹，本来就缺的另列；写错、重复、超数的都拒绝，也不能直接导入（#873）', () => {
+  const content = createClipboardContent(initial([shape('a')]), ['shape:a']), gone = '/c/source/assets/gone.png'
+  const far = { url: '/c/source/assets/film.mp4', mimeType: 'video/mp4', size: 90 * 1024 * 1024, sha256: 'a1'.repeat(32) }
+  const packed = { ...content, resources: [far], missing: [gone] }
+  assert.deepEqual(decodeClipboardContent(encodeClipboardContent(packed)), packed)
+  for (const change of [
+    { size: -1 }, { size: 1.5 }, { size: '90' }, { size: undefined }, { data: null }, { url: gone },
+    { sha256: 'A1'.repeat(32) }, { sha256: 'a1' }, { sha256: undefined },
+  ]) {
+    assert.throws(() => encodeClipboardContent({ ...packed, resources: [{ ...far, ...change }] }), JSON.stringify(change))
+  }
+  for (const missing of [
+    gone, [''], ['assets/gone.png'], ['//elsewhere/gone.png'], [gone + '?v=2'], [gone, gone], [far.url], [1],
+    Array.from({ length: 257 }, (_, n) => `${gone}${n}`),
+  ]) {
+    assert.throws(() => encodeClipboardContent({ ...packed, missing }), JSON.stringify(missing).slice(0, 60))
+  }
+  for (const only of [{ resources: [far] }, { missing: [gone] }]) {
+    assert.throws(() => executeCanvasCommands(createCanvasSnapshot(), [{ type: 'paste_content', content: { ...content, ...only } }]), /宿主/)
+  }
+})

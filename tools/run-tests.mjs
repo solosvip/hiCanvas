@@ -1,7 +1,8 @@
 #!/usr/bin/env node
+import './cloud-only.mjs'
 import { spawn } from 'node:child_process'
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createTestWatchdog } from './test-watchdog.mjs'
@@ -25,11 +26,14 @@ function run(list) {
     ...process.env, NODE_ENV: 'development', ...watchdog.env, HICANVAS_TEST_ENTRY_FILES: JSON.stringify(list), HICANVAS_TEST_RESULT_FILE: verdictFile,
   }
   delete env.NODE_TEST_CONTEXT // 回归测试可以创建独立运行器，不能继承当前 worker 标记。
+  delete env.HICANVAS_TESTS_AT_ONCE
   child = spawn(process.execPath, [
     '--import', resolve(root, 'tools/test-sandbox.mjs'),
     '--import', resolve(root, 'tools/test-report-preload.mjs'),
     '--import', resolve(root, 'tools/test-watchdog-preload.mjs'),
-    '--test', '--test-force-exit', '--test-timeout=15000',
+    // As many files at once as there are cores: by itself Node leaves one idle, a quarter of a cloud machine (#906). Fewer
+    // where other things run beside them (run-native-checks.mjs).
+    '--test', '--test-force-exit', '--test-timeout=15000', `--test-concurrency=${process.env.HICANVAS_TESTS_AT_ONCE || availableParallelism()}`,
     `--test-reporter=${resolve(root, 'tools/test-reporter.mjs')}`, ...list,
   ], { cwd: root, env, stdio: 'inherit' })
   watchdog.start(child.pid)
@@ -37,11 +41,12 @@ function run(list) {
     let failed = false
     child.once('error', error => { console.error(error); failed = true })
     child.once('exit', (code, signal) => {
-      const { failures, stuck, slowest, limits } = watchdog.stop()
+      const { failures, stuck, times: [slowest, ...others], limits } = watchdog.stop(), long = others.filter(one => one.seconds >= 2)
       let verdict = null
       try { verdict = JSON.parse(readFileSync(verdictFile, 'utf8')) } catch { /* 报告器没写完：当作不能重跑。 */ }
       rmSync(scratch, { recursive: true, force: true })
       if (slowest) console.log(`看门狗：最慢的测试文件是 ${slowest.file}，约 ${slowest.seconds} 秒（单个文件时限 ${limits.file / 1000} 秒）。`)
+      if (long.length) console.log(`其余两秒以上的：${long.map(one => `${one.file} ${one.seconds}`).join('、')}`)
       // 再报一次：单个文件的提示会淹没在后面的测试结果里。
       if (failures.length) console.error(`\n${failures.join('\n')}`)
       done({ passed: !failed && !signal && !failures.length && code === 0, failures, stuck, signal, verdict })

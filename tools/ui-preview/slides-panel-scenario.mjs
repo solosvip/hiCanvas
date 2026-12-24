@@ -97,9 +97,7 @@ export async function readSlidesPanel(driver, { theme, out = {} }) {
   const add = await named('选择参考图')
   await steps.choose(add)
   await driver.run('window.__choose(1, "image/png")')
-  // The row has moved under a still pointer: stirred where it is, as the old one showed that at once and WebKit
-  // does only now and then until the pointer moves (#716).
-  await steps.move(add)
+  await steps.stir(add)
   out.chosen = await settle()
   await steps.choose(await named(names.prompt))
   await steps.key('Enter')

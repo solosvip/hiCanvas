@@ -103,14 +103,14 @@ test('两类发布共用配额和租约，撤销/到期/关闭后Gist不可复�
   let now = 100
   const host = createContentHost({ now: () => now, ttl: 100, maxInstances: 1 }); t.after(() => host.close())
   const gist = await host.registerGist({ gistId: 'abc012', parentOrigin })
-  await assert.rejects(host.register({ html: 'blocked', parentOrigin }), e => e.status === 413)
+  await assert.rejects(host.register({ html: 'blocked', parentOrigin }), e => e.status === 507)
   assert.throws(() => host.revoke(gist.id, 'wrong'), e => e.status === 403)
-  now = 150; assert.equal(host.renew(gist.id, gist.revokeToken).expiresAt, 250)
-  now = 201; assert.equal((await request(gist.url)).status, 200)
-  now = 251; assert.equal((await request(gist.url)).status, 403)
+  now = 150; host.renew(gist.id, gist.revokeToken)
+  now = 249; assert.equal((await request(gist.url)).status, 200)
+  now = 250; assert.equal((await request(gist.url)).status, 403)
   assert.throws(() => host.renew(gist.id, gist.revokeToken), e => e.status === 403)
   const generated = await host.register({ html: 'generated', parentOrigin })
-  await assert.rejects(host.registerGist({ gistId: 'def012', parentOrigin }), e => e.status === 413)
+  await assert.rejects(host.registerGist({ gistId: 'def012', parentOrigin }), e => e.status === 507)
   host.revoke(generated.id, generated.revokeToken)
   const second = await host.registerGist({ gistId: 'def012', parentOrigin })
   assert.notEqual(new URL(gist.url).hostname, new URL(second.url).hostname)
@@ -120,15 +120,16 @@ test('两类发布共用配额和租约，撤销/到期/关闭后Gist不可复�
   await assert.rejects(host.registerGist({ gistId: 'abc012', parentOrigin }), e => e.status === 503)
 })
 
-test('Gist固定包装计入同一字节预算，繁忙和并发登记不能突破配额', async t => {
+test('Gist固定包装计入同一字节预算，并发登记不能突破配额', async t => {
   const tiny = createContentHost({ maxHtmlBytes: 1 }), bytes = createContentHost({ maxTotalBytes: 1 })
   const count = createContentHost({ maxInstances: 1 })
   for (const host of [tiny, bytes, count]) t.after(() => host.close())
-  for (const host of [tiny, bytes]) await assert.rejects(host.registerGist({ gistId: 'abc012', parentOrigin }), e => e.status === 413)
+  for (const [host, status] of [[tiny, 413], [bytes, 507]]) {
+    await assert.rejects(host.registerGist({ gistId: 'abc012', parentOrigin }), e => e.status === status)
+  }
   const results = await Promise.allSettled(Array.from({ length: 6 }, () => count.registerGist({ gistId: 'abc012', parentOrigin })))
   assert.equal(results.filter(result => result.status === 'fulfilled').length, 1)
-  assert.equal(results.filter(result => result.status === 'rejected' && result.reason.status === 429).length, 2)
-  assert.equal(results.filter(result => result.status === 'rejected' && result.reason.status === 413).length, 3)
+  assert.equal(results.filter(result => result.status === 'rejected' && result.reason.status === 507).length, 5)
 })
 
 test('假 Gist 脚本和样式只应答登记过的那几个地址：网址、请求方式、资源类型有一样不对就不给', async () => {

@@ -3,11 +3,12 @@ import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startInteractionPreview } from './service.mjs'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { partFolder } from './native-part.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
 
 // Frames entered, snapped and resized with native input, in WebKit (#622). Stopped while the
 // preview starts, it says so and still cleans up; while the page runs, runWebKitSuite stops it.
-const root = fileURLToPath(new URL('../../', import.meta.url)), output = join(root, '.scratch/frame-smoke')
+const root = fileURLToPath(new URL('../../', import.meta.url)), output = partFolder(join(root, '.scratch/frame-smoke'))
 await mkdir(output, { recursive: true })
 const run = await mkdtemp(join(output, 'run-'))
 let preview, interrupted = false

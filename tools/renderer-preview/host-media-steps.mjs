@@ -1,11 +1,10 @@
-// Steps of the window check (host-webkit.mjs) for pictures that come onto the board (from
-// outside, or made of what is chosen) and for right presses (#400). `tools` are host-webkit's:
-// page, run, until, wait, api, beside.
+// Steps of the window check (host-hand-steps.mjs) for pictures that come onto the board (from
+// outside, or made of what is chosen) and for right presses (#400). They work a board of host-window.mjs's.
 
 // Pictures chosen with ⌘U, dropped (one, then two), pasted, and a file the editor cannot take
 // dropped, as the old editor was checked. Each picture is told by its corner on screen;
 // `shape(id)` is the editor's selector for a shape, `said()` reads what it said last.
-export async function mediaIntake({ page, run, until, wait, api }, { shape, said }) {
+export async function mediaIntake({ page, run, until, wait, api, settle, steady }, { shape, said }) {
   await run(`(async () => {
     window.__click = HTMLInputElement.prototype.click
     window.__chosen = []
@@ -27,8 +26,7 @@ export async function mediaIntake({ page, run, until, wait, api }, { shape, said
     await step()
     const ids = await until(async () => (await pictures()).filter(id => !before.includes(id)), list => list.length === count, what, 10000)
     await until(() => run(`${JSON.stringify(ids.map(shape))}.every(selector => document.querySelector(selector))`), Boolean, `${what}画出来`)
-    await wait(300)
-    return corners(ids)
+    return steady(() => corners(ids), `${what}停稳`)
   }
   const drop = (x, y, files) => run(`(() => {
     const data = new DataTransfer()
@@ -41,7 +39,7 @@ export async function mediaIntake({ page, run, until, wait, api }, { shape, said
   // A press on empty ground gives the board the keys; the pointer stays there, away from the
   // middle: ⌘U and pasting do not follow it.
   for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) page.sendInputEvent({ type, x: 300, y: 650, button: 'left', clickCount: 1 })
-  await wait(300)
+  await settle()
   report.chosen = await landed(async () => {
     const command = process.platform === 'darwin' ? ['meta'] : ['control']
     page.sendInputEvent({ type: 'keyDown', keyCode: 'u', modifiers: command })
@@ -65,6 +63,7 @@ export async function mediaIntake({ page, run, until, wait, api }, { shape, said
   const before = (await pictures()).length, earlier = await said()
   report.refusedTaken = await drop(600, 500, `[new File(['hello'], 'words.txt', { type: 'text/plain' })]`)
   report.refused = await until(said, words => words && words !== earlier, '说不支持这种文件', 5000)
+  // It said no before anything was sent; a picture that went in all the same is saved within half a second.
   await wait(500)
   report.refusedAdded = (await pictures()).length - before
   await run(`HTMLInputElement.prototype.click = window.__click; 0`)
@@ -74,12 +73,12 @@ export async function mediaIntake({ page, run, until, wait, api }, { shape, said
 // Shuts whatever menu is open with Esc and waits until none shows (#610). On a Mac a press with
 // Control opens the right-click menu, and while it is open a press on the board only shuts it,
 // so a step after it that presses to select would select nothing.
-async function shutMenus({ page, run, until, wait }) {
+async function shutMenus({ page, run, until, settle }) {
   const open = () => run(`[...document.querySelectorAll('[role="menu"]')].some(menu => menu.getClientRects().length)`)
   for (let tries = 0; tries < 3 && await open(); tries++) {
     page.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' })
     page.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' })
-    await wait(200)
+    await settle()
   }
   await until(open, shown => !shown, '右键菜单关上')
 }
@@ -89,18 +88,19 @@ async function shutMenus({ page, run, until, wait }) {
 // takes the keys away; feature list difference). A right press on them ends the writing, the
 // words kept, and keeps it selected; on a Mac, Control with the main button is a right press
 // too: it selects what is under it and drags nothing. (#290, #289, #400.)
-export async function rightPresses({ page, run, until, wait, api, beside }) {
+export async function rightPresses({ page, run, until, wait, api, beside, settle }) {
   const box = id => run(`(r => [r.left, r.top, r.width, r.height])(
     document.querySelector('.hicanvas-new-editor [data-shape-id="${id}"]').getBoundingClientRect())`)
   const mouse = (type, [x, y], button = 'left', modifiers = []) => page.sendInputEvent({ type, x, y, button, clickCount: 1, modifiers })
   const click = async (at, button, modifiers) => {
     mouse('mouseMove', at)
     mouse('mouseDown', at, button, modifiers)
-    await wait(60)
+    await settle()
     mouse('mouseUp', at, button, modifiers)
-    await wait(400)
+    await settle()
   }
-  // What is saved as selected since `since`; without it, the latest after a while (unchanged, it is not saved again).
+  // What is saved as selected since `since`; without it, the latest after a while (unchanged, it is not saved again: the
+  // app looks every 250 ms whether it has changed, and 800 ms are three looks).
   const chosen = async since => {
     if (!since) await wait(800)
     return (await until(() => beside('selection', since), Boolean, '存下选中'))?.selectedShapes?.map(item => item.id)
@@ -113,14 +113,15 @@ export async function rightPresses({ page, run, until, wait, api, beside }) {
   page.sendInputEvent({ type: 'keyUp', keyCode: 'Return' })
   await until(editing, Boolean, '开始写字')
   await page.insertText('Hi')
-  await wait(300)
+  await settle()
   await click([Math.round(cx) + 6, Math.round(cy) + 6], 'middle')
   report.middleEditing = await editing()
   for (const type of ['keyDown', 'char', 'keyUp']) page.sendInputEvent({ type, keyCode: 'x' })
-  await wait(300)
+  await settle()
   report.pressedOn = await run(`document.elementFromPoint(${middle}).closest('[data-canvas-input-owner]')?.dataset.canvasInputOwner`)
   await click(middle, 'right')
-  report.editing = await editing()
+  // The writing ends once what was typed is saved, on a busy machine later than two frames.
+  report.editing = await until(editing, on => !on, '右键后写完')
   const words = async () => JSON.stringify((await api('/api/canvas')).snapshot.store['shape:c'].props.richText)
   report.words = (await until(words, text => text.includes('Hi'), '写的字存下')).match(/Hix?/)[0]
   report.selected = await chosen()
@@ -136,19 +137,20 @@ export async function rightPresses({ page, run, until, wait, api, beside }) {
     await wait(30)
   }
   mouse('mouseUp', [edge[0] + 120, edge[1] + 40], 'left', ['control'])
+  // A drag would be saved within one request of the button coming up; nothing says that there was none.
   await wait(600)
   report.controlDragged = JSON.stringify(await place()) !== JSON.stringify(start)
-  await shutMenus({ page, run, until, wait })
+  await shutMenus({ page, run, until, settle })
   return report
 }
 
 // #465: ⇧F makes the chosen rectangle one picture saved with the board: the
 // rectangle goes, a picture of the board's own takes its place and stays chosen.
-export async function flattenStep({ page, run, until, wait, api, beside }, id) {
+export async function flattenStep({ page, run, until, api, beside, settle }, id) {
   const store = async () => (await api('/api/canvas')).snapshot.store
   const before = await store()
   if (!before[id]) throw new Error(`扁平化前 ${id} 不在画板上。`)
-  await shutMenus({ page, run, until, wait })
+  await shutMenus({ page, run, until, settle })
   const [left, top, , height] = await run(`(r => [r.left, r.top, r.width, r.height])(
     document.querySelector('.hicanvas-new-editor [data-shape-id="${id}"]').getBoundingClientRect())`)
   const at = { x: Math.round(left) + 1, y: Math.round(top + height / 2) }

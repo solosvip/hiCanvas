@@ -1,4 +1,5 @@
 import { createElement as h } from 'react'
+import { wholePixel } from './whole-pixel.js'
 import { renderFault } from './words.js'
 
 // Where a point being dragged would snap to. The points of connections and notes
@@ -9,7 +10,7 @@ export function SnapPoint({ item, zoom }) {
     key: handle.id, 'data-connection-handle': handle.id, 'data-connection-kind': handle.kind,
     style: { ...style, width: 'var(--spacing-overlay-handle-size)', height: 'var(--spacing-overlay-handle-size)',
       borderRadius: 'var(--radius-full)', backgroundColor: 'var(--color-overlay-selection)',
-      transform: `translate3d(${handle.x}px,${handle.y}px,0) scale(${1 / zoom}) translate(-50%,-50%)` },
+      transform: `translate3d(${wholePixel(handle.x * zoom)}px,${wholePixel(handle.y * zoom)}px,0) translate(-50%,-50%)` },
   })))
 }
 

@@ -75,6 +75,14 @@ export const appText = Object.freeze({
   // A slide set exported as HTML (src/slides-export-html.js), in the language at the moment of the
   // export: the pages' language mark, the folder of a set with no name, and Play.html's buttons.
   slidesExport: Object.freeze({ lang: 'zh-CN', untitled: 'AI 幻灯片', pages: '翻页控制', previous: '上一页', next: '下一页' }),
+  // 导出's short notices when its button is gone (export-jobs.js, #907), of what was exported.
+  exports: Object.freeze({
+    web: '网页', film: '影片', slides: '幻灯片', done: kind => `${kind}导出完成`, failed: kind => `${kind}导出失败`,
+    online: (name, addresses) => `${name}；${addresses.length} 项在线资源需要联网：${addresses.join('，')}`,
+    unexplained: '请再试一次。',
+    // Asked before the board is left or the window closed while one is under way (save-guard.js).
+    leaving: Object.freeze({ message: '正在导出，现在离开会中断。仍要离开？', leave: '离开', stay: '取消' }),
+  }),
   // The notices of the board's requests to the Agent (request-feedback.js).
   requests: Object.freeze({
     failed: '画板任务未完成', done: '画板任务已完成', waiting: '等待 Agent 连接', working: 'Agent 正在制作', sent: '画板请求已发送',
@@ -152,13 +160,20 @@ export const appText = Object.freeze({
     otherScreenshot: '另一张标注截图还在生成，请稍后再试。', chooseImage: '请选择一张图片后再按标注生成网页。',
     chooseWebPage: '请选择一个已生成网页的 AI 网页。', chooseFilm: '请选择 AI 影片。', chooseSlides: '请选择一个 AI 幻灯片。',
     chooseFilledSlides: '请选择一个已有内容的 AI 幻灯片。', slidesEmpty: '当前 AI 幻灯片还没有可导出的页面。',
-    slidesTooLarge: '离线幻灯片超过200页或20 MiB原始HTML。', originalMissing: '当前图片没有可读取的原始文件。',
+    slidesTooMany: most => `一套幻灯片最多导出 ${most} 页。`, slidePageTooLarge: '这一页超过 32 MiB。',
+    // One page of a set exported as HTML failed (#874), `why` said in full: the first; a later one, those before it saved
+    // in `folder`; and Play.html, which turns them, when all are there.
+    slidePageNotExported: (page, why) => `第 ${page} 页没有导出来：${why}`,
+    slidePartExported: (page, folder, why) => `第 ${page} 页没有导出来，「${folder}」文件夹里只有前 ${page - 1} 页，不是完整的一套。原因：${why}`,
+    slidesNotPlayable: (folder, why) => `每一页都存进「${folder}」文件夹了，翻页用的 Play.html 没有存下：${why}`,
+    originalMissing: '当前图片没有可读取的原始文件。',
     originalUnreadable: status => `读取当前图片失败：${status}`, slidePageNotDrawn: '图片页没有画出来。', downloadFailed: status => `读取原图失败：${status}`,
     pageChanged: '这个网页已在别处修改，这次的文字修改没有保存。', pageNotReady: '网页编辑通道尚未就绪，请稍后重试。',
     printClosed: '打印已关闭。', printBusy: '上一次打印正在准备。', printIncomplete: '打印画面不完整。', printTimeout: '准备打印画面超时。',
     printUnreadable: '打印画面无法读取。',
     // Exporting a film (src/filmExport.js, src/filmExportSession.js).
     filmVideoCodec: '当前浏览器不支持 H.264 MP4 编码，请使用支持 WebCodecs 的新版浏览器导出。',
+    filmEncoderBusy: '系统这会儿腾不出编码器，过一会儿再导出一次。',
     filmAudioCodec: '当前浏览器不支持 AAC 音频编码，无法导出带音乐的 MP4。', filmCancelled: '已取消影片导出。',
     filmSoundtrackInvalid: '影片音轨无效或时长不匹配。', filmSilent: '未获得影片音乐或音效，请重新生成包含完整 renderAudio 音轨的影片。',
     filmPageReloaded: '影片导出页已重新加载，请重新导出。', filmPageGone: '影片导出页已卸载。', filmPageNavigated: '影片导出页已导航，请重新导出。',

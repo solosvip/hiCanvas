@@ -20,9 +20,9 @@ const wordsOf = all => ({ image: all.imageToolbar, video: all.videoToolbar, web:
 // the board keeps it), the same for both. Only over one that
 // may be changed. `media` is the host's: `replace(id)` asks for a file of its kind to put in its place,
 // `download(file)` saves its own, `annotate(kind, id)` sends an image or web page with its annotations,
-// `exportPage(id, format, options)` exports a page or film, `editPage(id)` starts editing its words and
-// `finishPageEdit(id)` saves them and ends the editing; `exportSlides(id, format, options)` exports a
-// slide set; `onPresent(id)` opens a slide set's show. A slide set's shows locked too (chosen with the right button),
+// `exports` are the exports of pages, films and slide sets (export-menu.js), `editPage(id)` starts
+// editing a page's words and `finishPageEdit(id)` saves them and ends the editing; `onPresent(id)`
+// opens a slide set's show. A slide set's shows locked too (chosen with the right button),
 // as the old one's.
 export function MediaToolbar({ interaction, media, onPresent, onError }) {
   const words = wordsOf(useUiText())
@@ -48,29 +48,29 @@ function VideoParts({ interaction, chosen, media, run }) {
 }
 
 // A web page's or film's parts (#443), as the old one's on 2026-12-05: 导出 (export-menu.js), to a
-// picture or, for a film, an MP4, or to HTML; the host's `exportPage(id, format, options)` makes and
-// saves it. Its button named as the old one's, by what it exports. Then 编辑文本, and while the
+// picture or, for a film, an MP4, or to HTML; the host's `exports` make and save it. Its button
+// named as the old one's, by what it exports. Then 编辑文本, and while the
 // page's words are edited, 完成编辑 alone (page-edit-button.js). A web page's end with 按标注修改 and
 // 按标注生图 (annotation-buttons.js), a film's not.
 function PageParts({ chosen, media }) {
   const edit = h(PageEditButton, { key: `edit ${chosen.id}`, chosen, media })
   if (chosen.editing) return edit
   return h(Fragment, null, h(ExportMenu, {
-    key: chosen.id, testId: `tool.cowart-export-html-${chosen.id}`, formats: chosen.kind === 'film' ? ['film', 'html'] : ['image', 'html'],
-    run: (format, options) => media.exportPage(chosen.id, format, options),
+    key: chosen.id, id: chosen.id, exports: media.exports, testId: `tool.cowart-export-html-${chosen.id}`,
+    formats: chosen.kind === 'film' ? ['film', 'html'] : ['image', 'html'],
   }), edit, chosen.kind === 'web' && h(AnnotationButtons, { targetId: chosen.id, shown: ['page-edit', 'page-image'], send: media.annotate }))
 }
 
 // A slide set's parts (#443), as the old one's on 2026-12-05: 导出, to pictures or HTML, its pages
-// in their order; greyed while the set has no pages. The host's `exportSlides(id, format, options)`
-// saves them among the board's exports. Then 演示幻灯片, there with no pages too (#447, its show says
+// in their order; greyed while the set has no pages. The host's `exports` save them among the
+// board's exports. Then 演示幻灯片, there with no pages too (#447, its show says
 // how to add them), a labelled tool as 按标注修改 is, with the old one's icon drawn as SVG; and once it
 // has pages, 按标注修改 (annotation-buttons.js).
 function SlidesParts({ chosen, media, onPresent }) {
   const words = useUiText().slidesToolbar
   return h(Fragment, null, h(ExportMenu, {
-    key: chosen.id, testId: `tool.cowart-export-slides-${chosen.id}`, formats: ['image', 'html'], disabled: !chosen.pages,
-    run: (format, options) => media.exportSlides(chosen.id, format, options),
+    key: chosen.id, id: chosen.id, exports: media.exports, testId: `tool.cowart-export-slides-${chosen.id}`,
+    formats: ['image', 'html'], disabled: !chosen.pages,
   }), h(IconButton, {
     'data-testid': 'tool.cowart-slides-present', className: 'ui-tool-labelled ui-slides-present', label: words.present, tooltipSide: 'top',
     tabIndex: -1, onClick: () => onPresent(chosen.id),

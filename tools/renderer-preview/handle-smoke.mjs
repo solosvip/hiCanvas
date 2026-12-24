@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { selectionCorner } from './outlines-probe.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 const check = (value, message) => { if (!value) throw new Error(message) }
 const near = (a, b, within = .001) => Math.abs(a - b) < within
@@ -74,7 +75,7 @@ export async function handleSmoke(target, output) {
   check(commitRequests === 2, '旋转没有恰好保存一个事务')
   await writeFile(join(output, 'handles-rotated.png'), (await contents.capturePage()).toPNG())
   await key('z', ['meta']); await until(async () => near((await state()).selectedShapes[0].rotation, 0))
-  await page.reload(); await until(async () => { const v = await state(); return v?.ready })
+  await page.reload(); await untilDrawn(evaluate)
   await evaluate('window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:100,y:100,z:1});void 0')
   for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) await pointer(type, 112, 112)
   s = await selected(); check(s.selectedShapes[0].w === start.w && near(s.selectedShapes[0].rotation, 0) && !s.lastError, '真实撤销后的磁盘数据/刷新恢复错误')

@@ -1,0 +1,15 @@
+{
+  "groups": [
+    {
+      "why": "Linux 上的字和 Mac 不是同一套，字宽、行高不同：跟着一整行字或好几行字走的位置和大小",
+      "both": {
+        "/looks/cannot/kids/1/5/2": 76.8906,
+        "/looks/cannot/kids/2/5/0": 133.89,
+        "/looks/cannot/kids/2/5/2": 60.1094,
+        "/looks/plays/kids/1/5/2": 236.8906,
+        "/looks/plays/kids/2/5/0": 293.89,
+        "/looks/plays/kids/2/5/2": 60.1094
+      }
+    }
+  ]
+}

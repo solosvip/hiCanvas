@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { untilDrawn } from './wait-ready.mjs'
 
 const check = (value, message) => { if (!value) throw new Error(message) }
 const signature = state => JSON.stringify([...state.slidesRecords].sort((a, b) => a.id.localeCompare(b.id)))
@@ -57,7 +58,8 @@ export async function slidesSmoke(target, output) {
   const mod = process.platform === 'darwin' ? 'meta' : 'control'
   async function load(kind) {
     await target.loadURL(`${base}/?gallery=slides&case=${kind}&edgeScrolling=0&reduceMotion=1`)
-    const initial = await until(s => s?.ready)
+    await untilDrawn(evaluate)
+    const initial = await state()
     await evaluate('document.querySelector("#canvas").focus();void 0')
     return initial
   }
@@ -104,7 +106,7 @@ export async function slidesSmoke(target, output) {
   await cycle(before, after); samples.push({ case: 'whole-private-copy-paste', treePreserved: true })
   // Loaded again where it is, as a reload.
   await target.loadURL(contents.getURL())
-  await until(s => s?.ready)
+  await untilDrawn(evaluate)
   check(signature(await state()) === signature(before), '保存重载和撤销后记录不一致')
   before = await load('empty')
   await drag([80, 520], [100, 90]); after = await saved(before)

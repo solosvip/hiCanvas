@@ -12,7 +12,7 @@ export function filmAborted(key){
 // A disposable export instance; parent owns encoding, never reads child DOM,
 // CowartFilm, audio graphs, media elements or the child's virtual clock.
 export async function openFilmExportSession({html,width,height,duration,sourceUrl},options){
-  const publication=await loadGeneratedFrame(html,{sourceUrl,signal:options.signal})
+  const publication=await loadGeneratedFrame(html,{sourceUrl,forExport:true,signal:options.signal})
   const iframe=document.createElement('iframe'),lifecycle=new AbortController()
   const signal=options.signal?AbortSignal.any([options.signal,lifecycle.signal]):lifecycle.signal
   const tasks={...options,signal,timeout:options.timeout||15000}

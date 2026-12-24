@@ -84,6 +84,15 @@ export const appTextEn = Object.freeze({
     'editorial-story': ['Editorial Story', 'Storyboarded scenes and paper collage'], 'data-flow': ['Data Flow', 'Particles, paths and data visuals'],
   }),
   slidesExport: Object.freeze({ lang: 'en', untitled: 'AI Slides', pages: 'Page Controls', previous: 'Previous Page', next: 'Next Page' }),
+  exports: Object.freeze({
+    web: 'Web page', film: 'Film', slides: 'Slides', done: kind => `${kind} exported`, failed: kind => `${kind} export failed`,
+    online: (name, addresses) => {
+      const needs = addresses.length === 1 ? 'resource needs' : 'resources need'
+      return `${name}; ${addresses.length} online ${needs} a connection: ${list(addresses)}`
+    },
+    unexplained: 'Try again.',
+    leaving: Object.freeze({ message: 'An export is under way, and leaving now would break it off. Leave anyway?', leave: 'Leave', stay: 'Cancel' }),
+  }),
   requests: Object.freeze({
     failed: 'Board task not finished', done: 'Board task finished', waiting: 'Waiting for the Agent to connect', working: 'The Agent is working on it',
     sent: 'Board request sent', waitingHint: 'The request is saved in this conversation. Have the Agent reconnect to this board from REX to carry on.',
@@ -167,7 +176,11 @@ export const appTextEn = Object.freeze({
     otherScreenshot: 'Another annotation screenshot is still being made. Try again in a moment.',
     chooseImage: 'Select an image to make a web page from its annotations.', chooseWebPage: 'Select an AI web page that has been generated.',
     chooseFilm: 'Select an AI film.', chooseSlides: 'Select an AI slide set.', chooseFilledSlides: 'Select an AI slide set that has content.',
-    slidesEmpty: 'This AI slide set has no pages to export yet.', slidesTooLarge: 'Offline slides are limited to 200 pages or 20 MiB of HTML.',
+    slidesEmpty: 'This AI slide set has no pages to export yet.',
+    slidesTooMany: most => `A slide set can be exported with up to ${most} pages.`, slidePageTooLarge: 'This page is larger than 32 MiB.',
+    slidePageNotExported: (page, why) => `Page ${page} couldn’t be exported: ${why}`,
+    slidePartExported: (page, folder, why) => `Page ${page} couldn’t be exported. “${folder}” only has the pages before it, not the whole set. Reason: ${why}`,
+    slidesNotPlayable: (folder, why) => `Every page is in “${folder}”, but Play.html, which turns them, couldn’t be saved: ${why}`,
     originalMissing: 'This image has no original file to read.', originalUnreadable: status => `Couldn’t read this image: ${status}`,
     slidePageNotDrawn: 'An image page couldn’t be drawn.', downloadFailed: status => `Couldn’t read the original: ${status}`,
     pageChanged: 'This web page was changed elsewhere; this text edit wasn’t saved.',
@@ -175,6 +188,7 @@ export const appTextEn = Object.freeze({
     printBusy: 'The last print is still being prepared.', printIncomplete: 'The print preview is incomplete.',
     printTimeout: 'Preparing the print preview took too long.', printUnreadable: 'The print preview couldn’t be read.',
     filmVideoCodec: 'This browser can’t encode H.264 MP4. Export from a newer browser that supports WebCodecs.',
+    filmEncoderBusy: 'The system has no encoder free right now. Try exporting again in a moment.',
     filmAudioCodec: 'This browser can’t encode AAC audio, so an MP4 with music can’t be exported.', filmCancelled: 'Film export canceled.',
     filmSoundtrackInvalid: 'The film’s soundtrack is invalid or doesn’t match its length.',
     filmSilent: 'The film has no music or sound effects. Generate it again with a complete renderAudio soundtrack.',

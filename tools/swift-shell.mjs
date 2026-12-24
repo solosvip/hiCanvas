@@ -7,7 +7,7 @@
 // The board needs the page built first (npm run build); the notices window needs npm run desktop:bundle.
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
@@ -66,13 +66,26 @@ function signingIdentity() {
   return known.includes(`"${identity}"`) ? identity : '-'
 }
 
+// The built program. A cloud machine names a place to keep it (checks.yml, #883) and takes the one an earlier round built of
+// the same sources: to SwiftPM every file of a fresh checkout is new, and building took each of them its first 50 s.
+export function shellBinary(kept = process.env.HICANVAS_SHELL_BINARY, build = buildShell) {
+  if (kept && existsSync(kept)) return kept
+  const built = build()
+  if (!kept) return built
+  mkdirSync(dirname(kept), { recursive: true })
+  copyFileSync(built, kept)
+  return kept
+}
+function buildShell() {
+  execFileSync('swift', ['build', '--package-path', packageDirectory], { stdio: 'inherit' })
+  return join(execFileSync('swift', ['build', '--package-path', packageDirectory, '--show-bin-path'], { encoding: 'utf8' }).trim(), 'hiCanvas')
+}
+
 // `app` and `environment` are a check's own (tools/shell-control.mjs, #621): a bundle where it says, on its
 // folders and port; else the one above, on .scratch/swift-shell.
 export function buildDevApp({ app = devApp, environment = devEnvironment() } = {}) {
   if (process.platform !== 'darwin') throw new Error('Swift 外壳只在 Mac 上构建。')
-  execFileSync('swift', ['build', '--package-path', packageDirectory], { stdio: 'inherit' })
-  const binary = join(execFileSync('swift', ['build', '--package-path', packageDirectory, '--show-bin-path'], { encoding: 'utf8' }).trim(), 'hiCanvas')
-  const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+  const binary = shellBinary(), { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
   rmSync(app, { recursive: true, force: true })
   const contents = join(app, 'Contents')
   mkdirSync(join(contents, 'MacOS'), { recursive: true })

@@ -96,6 +96,9 @@ export const serverTextEn = Object.freeze({
     pathInvalid: 'A clipboard file’s path isn’t valid.',
     typeMismatch: 'A clipboard file isn’t the kind it says.',
     missing: 'The clipboard is missing a file on this computer.',
+    sourceGone: 'The pictures or videos were too large for the clipboard, which only says where they are. '
+      + 'Those files aren’t on this computer any more: copy again from their board.',
+    tooMuch: 'That’s too much for the clipboard. Copy it in a few goes.',
     temporary: 'The clipboard holds temporary files.',
     unreferenced: 'The clipboard holds attachments nothing uses.',
     tooLarge: 'The clipboard’s files are over the limit.',
@@ -125,15 +128,12 @@ export const serverTextEn = Object.freeze({
     gistFailed: 'The Gist couldn’t be loaded.',
   }),
   offline: Object.freeze({
-    pageCount: 'An offline export takes 1 to 200 pages.',
-    pageTooLarge: 'A slide’s HTML is empty or larger than 5 MiB.',
-    resourcesTooLarge: 'The offline slides’ files are larger than 32 MiB together.',
+    pageTooLarge: 'This page is empty or larger than 32 MiB.',
     addressInvalid: 'An offline file’s address isn’t valid.',
     needsService: 'An offline page still needs the local service.',
     unpackable: path => `A file on this computer can’t be packed for offline use: ${path}`,
     loop: 'Offline files refer to each other in a loop, so they can’t be packed.',
-    expandedTooLarge: 'The offline files are larger than 32 MiB once expanded.',
-    setExpandedTooLarge: 'The offline slides are larger than 32 MiB once expanded.',
+    expandedTooLarge: 'This page and the files it uses are larger than 32 MiB once expanded.',
   }),
   agent: Object.freeze({
     promptLength: 'A request needs 1 to 64000 characters.',

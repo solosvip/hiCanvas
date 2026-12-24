@@ -4,11 +4,12 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { partFolder } from './native-part.mjs'
 import { startInteractionPreview } from './service.mjs'
-import { runWebKitSuite } from './webkit-suite.mjs'
+import { runWebKitSuite } from './webkit-process.mjs'
 
 // In WebKit (#622): the shared suite's shape-links walk, in a Node process of its own (webkit-suite.mjs).
-const root = fileURLToPath(new URL('../../', import.meta.url)), base = join(root, '.scratch/shape-links-smoke')
+const root = fileURLToPath(new URL('../../', import.meta.url)), base = partFolder(join(root, '.scratch/shape-links-smoke'))
 await mkdir(base, { recursive: true })
 const output = await mkdtemp(join(base, 'run-')), result = join(output, 'result.json')
 async function sourceFingerprint() {
@@ -49,6 +50,9 @@ try {
   if (code !== 0) throw new Error(`形状链接原生检查失败，见 ${result}。`)
   report = JSON.parse(await readFile(result, 'utf8'))
   assert.equal(report.pid, childPid); assert.equal(report.fingerprint, fingerprint)
+  // All the stages there are; each that this share took left at least a sample.
+  assert.equal(report.stages.asked, 8)
+  assert.ok(report.samples[0].shapeLinks.samples.length >= report.stages.ran)
   assert.equal(await sourceFingerprint(), fingerprint, '原生检查期间源码发生变化。')
 } finally { await cleanup() }
 assertRunning()

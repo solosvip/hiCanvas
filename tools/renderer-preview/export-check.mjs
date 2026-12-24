@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { channel } from 'node:diagnostics_channel'
 import { startInteractionPreview } from './service.mjs'
+import { partFolder, stages } from './native-part.mjs'
 import { runWebKitProcess } from './webkit-process.mjs'
 
 // In WebKit (#622, #719): each proof and the walk run export-smoke.mjs in a Node process of its own.
@@ -14,8 +15,12 @@ const red = [
   ['native-network', 'node.fetch'],
   ...['page', 'frame'].flatMap(scope => ['clipboard', 'print', 'dialog', 'network', 'download'].map(name => [`${scope}-${name}`, { clipboard: 'browser.clipboard.readText', print: 'window.print', dialog: 'window.alert', network: 'network', download: 'download-path' }[name]])),
 ]
-export async function runCanvasExportSmoke({ port = Number(process.env.HICANVAS_EXPORT_PORT || 43392) } = {}) {
-  const output = join(root, '.scratch/export-smoke')
+// The boards the walk exports, a process for each lot: none longer than about 12 s, so that a round's machines can share
+// them out (#918).
+const lots = [['static'], ['animation'], ['text'], ['decorations', 'external'], ['network'],
+  ['media-web'], ['media-show'], ['media'], ['media-failures'], ['empty', 'static-2x']]
+async function runCanvasExportSmoke({ port = Number(process.env.HICANVAS_EXPORT_PORT || 43392) } = {}) {
+  const output = partFolder(join(root, '.scratch/export-smoke')), stage = stages('export')
   await mkdir(output, { recursive: true })
   const run = await mkdtemp(join(output, 'run-'))
   let preview
@@ -56,19 +61,21 @@ export async function runCanvasExportSmoke({ port = Number(process.env.HICANVAS_
     // This process serves content directly from synthetic storage; it never
     // needs to fetch another local service or a content instance over HTTP.
     serviceOrigins.add(preview.url)
-    for (const [mode, expected] of [...red, ['green'], ['smoke']]) {
+    for (const [mode, expected, cases] of [...red, ['green'], ...lots.map(lot => ['smoke', undefined, lot])]) {
+      const name = cases ? `${mode}-${cases[0]}` : mode
+      if (!stage(cases ? cases.join('、') : mode)) continue
       abort.signal.throwIfAborted()
       assert.equal(await fingerprint(), source, '守卫证明与回归之间源码发生变化。')
-      const manifest = join(run, `${mode}.json`), result = join(run, `${mode}-result.json`)
-      await writeFile(manifest, JSON.stringify({ url: preview.url, mode, fingerprint: source, output, result }))
+      const manifest = join(run, `${name}.json`), result = join(run, `${name}-result.json`)
+      await writeFile(manifest, JSON.stringify({ url: preview.url, mode, cases, fingerprint: source, output, result }))
       const script = resolve(root, 'tools/renderer-preview/export-smoke.mjs')
-      const code = await runWebKitProcess(script, manifest, { timeout: 160000, late: `输出原生检查超时：${mode}` })
+      const code = await runWebKitProcess(script, manifest, { timeout: 160000, late: `输出原生检查超时：${name}` })
       abort.signal.throwIfAborted()
       const report = JSON.parse(await readFile(result, 'utf8'))
       report.serviceNetwork = [...serviceNetwork]
       // Preserve intentional red and unexpected failures before assertions and
       // profile cleanup. A failed pixel check must retain its actual RGBA.
-      const evidenceFile = join(output, `${mode}-${basename(run)}.json`)
+      const evidenceFile = join(output, `${name}-${basename(run)}.json`)
       await writeFile(evidenceFile, JSON.stringify(report, null, 2))
       assert.equal(serviceNetwork.filter(row => row.external).length, 0, '合成本机服务发出了外部请求。')
       assert.equal(report.mode, mode); assert.equal(report.fingerprint, source)
@@ -77,11 +84,12 @@ export async function runCanvasExportSmoke({ port = Number(process.env.HICANVAS_
         if (mode === 'page-network') assert.ok(report.network.some(row => row.external && row.source === 'board' && !row.allowed), '父页外连拒绝须保留真实来源。')
       }
       else { assert.equal(code, 0, report.error); assert.equal(report.ok, true); assert.deepEqual(report.violations, []) }
-      results.push({ mode, code, expected: expected || 'success', pid: report.pid, evidence: evidenceFile })
+      results.push({ name, code, expected: expected || 'success', pid: report.pid, evidence: evidenceFile })
     }
+    stage.done()
     assert.equal(await fingerprint(), source)
     await writeFile(join(output, 'result.json'), JSON.stringify({ ok: true, fingerprint: source, results, serviceNetwork }, null, 2))
-    console.log(`画布输出：11红/1绿守卫与原生下载、SVG/PNG像素、媒体、DPR检查通过（WebKit）：${output}`)
+    console.log(`画布输出通过（WebKit）：${results.map(({ name }) => name).join('、')}；结果在 ${output}`)
   } finally {
     process.removeListener('SIGINT', interrupt); process.removeListener('SIGTERM', interrupt)
     try { await preview?.close() } finally {
@@ -93,4 +101,4 @@ export async function runCanvasExportSmoke({ port = Number(process.env.HICANVAS_
     }
   }
 }
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await runCanvasExportSmoke()
+await runCanvasExportSmoke()

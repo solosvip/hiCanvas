@@ -17,14 +17,14 @@ function transport({afterPost,invalid=false,gist=false,override={}}={}){
     if(url==='/api/health')return Response.json({contentHost:{port:12345}})
     if(url.startsWith('data:'))return new Response('<h1>decoded</h1>')
     if(options.method==='POST'){afterPost?.();return Response.json({...instance,...gist?{url:instance.url.replace('/document.html','/gist.html')}:{},...invalid?{url:'http://parent.invalid/document.html'}:{},...override})}
-    return Response.json({ok:true})
+    return Response.json({gone:[]})
   }}
 }
 test('Gist 登记时带上当时的界面语言，服务按它写页面上的字；没给语言时不带（#571）',async()=>{
   const english=transport({gist:true}),frame=await renderer.loadGistFrame('abc012',{fetcher:english.fetcher,language:'en'})
   await frame.dispose()
   const asked=english.calls.filter(call=>['POST','DELETE'].includes(call.method)).map(call=>call.headers['x-hicanvas-language'])
-  assert.deepEqual(asked,['en','en'])
+  assert.deepEqual(asked,['en',undefined])
   const plain=transport({gist:true}),other=await renderer.loadGistFrame('abc012',{fetcher:plain.fetcher})
   await other.dispose()
   assert.equal(plain.calls.some(call=>call.headers&&'x-hicanvas-language' in call.headers),false)
@@ -58,22 +58,6 @@ test('Gist坏ID在请求前拒绝；登记取消后迟到实例撤销且不挂�
   assert.equal(cancelled.calls.filter(call=>call.method==='DELETE').length,1)
 })
 
-test('Gist续租失败只撤销一次，重复dispose不再续租',async t=>{
-  t.mock.timers.enable({apis:['setInterval']})
-  const on=transport({gist:true}),fetcher=async(url,options)=>options?.method==='PUT'?new Response('',{status:403}):on.fetcher(url,options)
-  const failures=[]
-  const frame=await renderer.loadGistFrame('abc012',{fetcher,onInvalidated:message=>failures.push(message)})
-  t.mock.timers.tick(instance.leaseMs/2)
-  await new Promise(resolve=>setImmediate(resolve))
-  assert.equal(frame.disposed,true)
-  assert.deepEqual(failures.map(error=>[error.message,error.wording.key]),[['内容实例已失效，请重新加载。','render.content.invalidatedReload']])
-  assert.equal(describeRender(failures[0],'en'),'This content is no longer available. Load it again.','英文界面说英文（#545）')
-  assert.equal(on.calls.filter(call=>call.method==='DELETE').length,1)
-  t.mock.timers.tick(instance.leaseMs*2)
-  await frame.dispose()
-  assert.equal(on.calls.filter(call=>call.method==='DELETE').length,1)
-  assert.equal(failures.length,1)
-})
 test('生成网页只用内容实例，data URL解码后登记且卸载只撤销一次',async()=>{
   const on=transport(),frame=await loadGeneratedFrame(null,{directUrl:'data:text/html,hello',fetcher:on.fetcher})
   assert.equal(frame.disposed,false)
@@ -82,7 +66,7 @@ test('生成网页只用内容实例，data URL解码后登记且卸载只撤销
   assert.equal(registered.html,'<h1>decoded</h1>')
   await Promise.all([frame.dispose(),frame.dispose()])
   assert.equal(frame.disposed,true)
-  assert.throws(()=>frame.bind({}),/内容实例已失效/)
+  assert.throws(()=>frame.bind({}),{code:'content-host'})
   assert.equal(on.calls.filter(call=>call.method==='DELETE').length,1)
 })
 // 页面是 no-referrer：'same-origin' 模式的写请求在系统 WebKit 里带 Origin: null，服务当外来请求拒掉，内容页一个都出不来（#654）。
@@ -129,40 +113,116 @@ test('异步登记期间卸载仍回收实例；拒绝错误宿主时也撤销�
   await assert.rejects(loadGeneratedFrame('html',{fetcher:invalid.fetcher}),badHostAddress)
   assert.equal(invalid.calls.filter(call=>call.method==='DELETE').length,1)
 })
-test('旧全局素材来源不跟随当前画板参数，续租失败撤销并停止请求',async t=>{
+test('旧全局素材来源不跟随当前画板参数',async t=>{
   const oldLocation=globalThis.location;globalThis.location={...oldLocation,search:'?conversation=another-board'}
   t.after(()=>{globalThis.location=oldLocation})
   const legacy=transport(),frame=await loadGeneratedFrame('html',{sourceUrl:'/assets/page.html',fetcher:legacy.fetcher})
   t.after(()=>frame.dispose())
   assert.equal(JSON.parse(legacy.calls.find(call=>call.method==='POST').body).conversationId,'legacy')
   await frame.dispose()
-  t.mock.timers.enable({apis:['setInterval']})
-  let renewals=0
-  const failing=transport(),fetcher=async(url,options)=>{if(options?.method==='PUT'){renewals++;return new Response('',{status:403})}return failing.fetcher(url,options)}
-  const active=await loadGeneratedFrame('html',{fetcher})
-  t.mock.timers.tick(instance.leaseMs/2)
-  await new Promise(resolve=>setImmediate(resolve))
-  assert.equal(failing.calls.filter(call=>call.method==='DELETE').length,1)
-  assert.equal(active.disposed,true)
-  t.mock.timers.tick(instance.leaseMs*2)
-  await new Promise(resolve=>setImmediate(resolve))
-  assert.equal(failing.calls.filter(call=>call.method==='DELETE').length,1)
-  assert.equal(renewals,1)
-  await active.dispose()
 })
 
-test('发布未水合原文，保留本机图片地址供实例资源授权',async()=>{
-  const original='<img src="/c/synthetic/assets/a.png">',hydrated='<img src="data:image/png;base64,AA==">'
-  const on=transport(),frame=await loadGeneratedFrame(hydrated,{originalHtml:original,fetcher:on.fetcher})
-  assert.equal(JSON.parse(on.calls.find(call=>call.method==='POST').body).html,original)
-  await frame.dispose()
+test('网页照原文登记，图片地址留给内容宿主；只有导出影片时说明要逐格画（#859）',async()=>{
+  const html='<img src="/c/synthetic/assets/a.png">'
+  for(const [options,forExport] of [[{},undefined],[{forExport:true},true]]){
+    const on=transport(),frame=await loadGeneratedFrame(html,{...options,fetcher:on.fetcher})
+    const body=JSON.parse(on.calls.find(call=>call.method==='POST').body)
+    assert.deepEqual([body.html,body.forExport],[html,forExport])
+    await frame.dispose()
+  }
 })
 
 test('缺失或损坏启动描述及旧服务器均明确失败，绝不降级为同源加载',async()=>{
   for(const response of [new Response('',{status:404}),new Response('',{status:405}),Response.json({}),Response.json({contentHost:{}}),...[0,-1,65536,1.5,'12345'].map(port=>Response.json({contentHost:{port}}))]){
     const calls=[]
     const fetcher=async(url)=>{calls.push(url);return response}
-    await assert.rejects(loadGeneratedFrame('<script>parent.document</script>',{fetcher}),/内容宿主|启动信息/)
+    await assert.rejects(loadGeneratedFrame('<script>parent.document</script>',{fetcher}),/连不上 hiCanvas 的后台服务/)
     assert.deepEqual(calls,['/api/health'])
   }
+})
+
+// The host's side, as much of it as a page talks to: `has` are the frames it holds for the page.
+function contentHost(){
+  const on={port:12345,has:new Map(),calls:[],answers:[],count:0}
+  on.fetcher=async(url,{method='GET',body}={})=>{
+    if(url==='/api/health'){on.calls.push('health');return Response.json({contentHost:{port:on.port}})}
+    const said=JSON.parse(body)
+    on.calls.push(method==='POST'?'POST':[method,Object.keys(said.instances).length])
+    const refused=on.answers.shift()
+    if(refused instanceof Error)throw refused
+    if(refused)return new Response('{}',{status:refused})
+    if(method==='POST'){
+      const id=String(++on.count).padStart(48,'0'),revokeToken='b'.repeat(48)
+      on.has.set(id,revokeToken)
+      return Response.json({id,revokeToken,url:`http://${id}.localhost:${on.port}/document.html`,leaseMs:1800000})
+    }
+    const gone=Object.keys(said.instances).filter(id=>!on.has.has(id))
+    if(method==='DELETE')for(const id of Object.keys(said.instances))on.has.delete(id)
+    return Response.json({gone})
+  }
+  return on
+}
+const settled=async()=>{for(let turn=0;turn<20;turn++)await new Promise(resolve=>setImmediate(resolve))}
+
+test('一分钟报一次「还在」，几个网页合成一句；都放手了就不再报（#854）',async t=>{
+  t.mock.timers.enable({apis:['setInterval']})
+  const on=contentHost(),frames=[]
+  for(let index=0;index<3;index++)frames.push(await loadGeneratedFrame('page',{fetcher:on.fetcher}))
+  on.calls.length=0
+  for(let minute=0;minute<2;minute++){t.mock.timers.tick(60000);await settled()}
+  assert.deepEqual(on.calls,[['PUT',3],['PUT',3]])
+  await Promise.all(frames.map(frame=>frame.dispose()))
+  on.calls.length=0
+  t.mock.timers.tick(600000);await settled()
+  assert.deepEqual(on.calls,[])
+})
+
+test('服务说没有了：告诉主人一次，画面和通道先留着，放手时不再去撤；服务一时连不上不算没有（#854）',async t=>{
+  t.mock.timers.enable({apis:['setInterval']})
+  const on=contentHost(),lost=[]
+  const [one,two]=await Promise.all(['one','two'].map(name=>loadGeneratedFrame(name,{fetcher:on.fetcher,onInvalidated:()=>lost.push(name)})))
+  on.answers.push(new TypeError('Load failed'),503)
+  for(let minute=0;minute<2;minute++){t.mock.timers.tick(60000);await settled()}
+  assert.deepEqual([lost,one.disposed],[[],false])
+  on.has.delete(new URL(one.attributes.src).hostname.split('.')[0])
+  for(let minute=0;minute<2;minute++){t.mock.timers.tick(60000);await settled()}
+  assert.deepEqual([lost,one.disposed],[['one'],false])
+  on.calls.length=0
+  await one.dispose()
+  assert.deepEqual([on.calls,one.disposed],[[],true])
+  await two.dispose()
+  assert.deepEqual(on.calls,[['DELETE',1]])
+})
+
+test('后台服务重启、换了端口：重新问一次地址就能用，不拿旧的端口说它不对（#854）',async t=>{
+  const on=contentHost(),before=await loadGeneratedFrame('before',{fetcher:on.fetcher})
+  t.after(()=>before.dispose())
+  on.port=23456
+  const after=await loadGeneratedFrame('after',{fetcher:on.fetcher})
+  t.after(()=>after.dispose())
+  assert.equal(new URL(after.attributes.src).port,'23456')
+  assert.deepEqual(on.calls,['health','POST','POST','health'])
+})
+
+test('第一次没问到服务在哪，下一个网页会再问，不会从此都打不开（#854）',async t=>{
+  const on=contentHost()
+  let asked=0
+  const fetcher=(url,options)=>url==='/api/health'&&++asked===1?Promise.reject(new TypeError('Load failed')):on.fetcher(url,options)
+  await assert.rejects(loadGeneratedFrame('first',{fetcher}),error=>error.again==='away')
+  const frame=await loadGeneratedFrame('second',{fetcher})
+  t.after(()=>frame.dispose())
+  assert.ok(frame.attributes.src)
+})
+
+test('没给的原因说成大白话，中英文都不带「实例」和数字；过一会儿能好的标出来（#854）',async()=>{
+  const kinds=[[429,'busy'],[409,'busy'],[507,'full'],[503,'away'],[413,undefined],[500,undefined],[403,undefined]],said=new Set()
+  for(const [status,again] of kinds){
+    const on=contentHost();on.answers.push(status)
+    const error=await loadGeneratedFrame('page',{fetcher:on.fetcher}).then(()=>null,error=>error)
+    assert.equal(error.again,again,String(status))
+    for(const language of ['zh-cn','en'])said.add(describeRender(error,language))
+  }
+  assert.equal(said.size,8)
+  for(const sentence of said)assert.doesNotMatch(sentence,/实例|宿主|instance|host|\d/i)
+  assert.ok(said.has('画板上的网页太多，这个放不下了。少放几个，它会自己显示出来。'))
 })

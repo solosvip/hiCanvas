@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url'
 import {build} from 'esbuild'
 import {createHiCanvasService} from '../server/local-service.mjs'
 import {leavingPage} from './content-host/leaving-page.mjs'
-import {runWebKitSuite} from './renderer-preview/webkit-suite.mjs'
+import {runWebKitSuite} from './renderer-preview/webkit-process.mjs'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))

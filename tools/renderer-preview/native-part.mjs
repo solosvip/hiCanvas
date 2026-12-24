@@ -31,6 +31,29 @@ export function caseClock(check) {
   return { start: name => { done(); current = name; since = performance.now() }, done }
 }
 
+// The stages of a check that several machines go through together (#883), each begun on a board of its own, as the one
+// before it may run elsewhere. Asked before every stage, in the order they are written: true when it is this share's,
+// every n-th, which is then timed. `done` at the end says how many were asked for and how many of them it ran; a share
+// that got none has checked nothing, and fails.
+export function stages(check, { part, parts, mine } = nativePart()) {
+  const clock = caseClock(check)
+  let asked = 0, ran = 0
+  const stage = name => {
+    if (!mine(asked++)) return false
+    ran++
+    clock.start(name)
+    return true
+  }
+  stage.done = () => {
+    clock.done()
+    if (asked && !ran) throw new Error(`${check} 只有 ${asked} 段，分成 ${parts} 份，第 ${part} 份什么都没跑。`)
+    return { asked, ran }
+  }
+  return stage
+}
+// For a check run as part of another, which goes through all of its stages.
+export const everyStage = () => true
+
 // Shares of one check that run on the same machine at once (#321) each keep their
 // output, results and screenshots, in a folder of their own.
 export function partFolder(path) {

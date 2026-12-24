@@ -1,6 +1,7 @@
 import { createCanvasStore } from '../../model/index.js'
 import { mountCanvasRenderer } from '../../renderer/index.js'
 import { textLayout, measureText, getTextLayoutStats } from '../../renderer/geometry.js'
+import { ownLetters } from './on-linux.js'
 
 const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 const check = (condition, message) => { if (!condition) throw new Error(message) }
@@ -54,9 +55,11 @@ export async function runTextProbe() {
     const updated = node.firstElementChild.getBoundingClientRect()
     check(close(updated.width, 384) && close(updated.height, 24 * 1.35 * 4) && node.textContent === '更新', '记录变更未更新内容、缩放或边界')
     view.setCamera({ x: 0, y: 0, z: 1 })
-    store.put([{ ...text, props: { ...text.props, scale: 1, richText: richText(['é😀中']) } }])
+    const combined = ownLetters('é😀中')
+    store.put([{ ...text, props: { ...text.props, scale: 1, richText: richText([combined]) } }])
     await settle()
-    check(close(widthOfText('é😀中'), measureText('é😀中', { font: text.props.font, size: 24 }).width), '组合字符／emoji的自然宽度与共享测量不符')
+    const shared = measureText(combined, { font: text.props.font, size: 24 }).width
+    check(close(widthOfText(combined), shared), '组合字符／emoji的自然宽度与共享测量不符')
     const tabbed = { ...text, props: { ...text.props, scale: 1, richText: richText(['A\tB']) } }
     store.put([tabbed]); await settle()
     check(close(widthOfText(body.textContent), measureText('A\tB', { font: text.props.font, size: 24 }).width), '制表符没有按共享规则定位')
