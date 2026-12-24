@@ -294,7 +294,7 @@ async function thingsPart(it, report) {
     solid('p', 560, 260), solid('q', 740, 300), solid('s', 660, 460),
     shape('f', 'frame', 140, 520, { w: 260, h: 180 }), { ...shape('in', 'geo', 40, 40, { w: 100, h: 60, fill: 'solid' }), parentId: 'shape:f' },
   ])
-  const { click, there, shapes, saved, became, from, nameless } = walking(it)
+  const { click, there, key, shapes, saved, became, nameless } = walking(it)
   const at = async id => { const record = await saved(id); return `${Math.round(record.x)},${Math.round(record.y)}` }
   const chooseAll = async () => {
     it.press([620, 300])
@@ -307,8 +307,12 @@ async function thingsPart(it, report) {
   assert.equal(await it.run(`document.querySelector('${bar} .st-bar-note').textContent`), '3 样')
   assert.equal(await nameless(), 0)
   await it.picture('bar-many')
-  await from('bar.arrange', button('bar.align-left'))
+  // The ways to line up stay up, to be tried one after another; Esc puts them away.
+  await click(button('bar.arrange'))
+  await click(button('bar.align-left'))
   await it.until(() => at('q'), seen => seen === '560,300', '左对齐存下')
+  key('Escape')
+  await there('.st-align', 0)
   it.undo()
   await it.until(() => at('q'), seen => seen === '740,300', '⌘Z 退回对齐')
   await click(button('bar.pack'))
