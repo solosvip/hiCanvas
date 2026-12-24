@@ -178,10 +178,12 @@ async function pensPart(it, report, output) {
   it.press([700, 300], [[760, 330], [800, 350]])
   await it.until(place, at => at[0] - still[0] >= 98 && at[1] - still[1] >= 48, '抓手拖动画板')
 
-  // 1–7 press what the dock shows, from the left; 2 is the pictures'.
+  // 1–7 press what the dock shows, from the left: a group's button is what was last taken from it (the hand
+  // above, for the first), and 2 is the pictures'.
   const face = async name => (await attribute(groupButton(name), 'data-testid')).slice('tools.'.length)
-  const faces = [await face('shape'), await face('pen')]
-  for (const [number, id] of [['6', 'text'], ['7', 'note'], ['3', 'frame'], ['4', faces[0]], ['5', faces[1]], ['1', 'select']]) {
+  const faces = [await face('hand'), await face('shape'), await face('pen')]
+  assert.equal(faces[0], 'hand')
+  for (const [number, id] of [['6', 'text'], ['7', 'note'], ['3', 'frame'], ['4', faces[1]], ['5', faces[2]], ['1', faces[0]]]) {
     key(number)
     await taken(id)
   }
@@ -224,7 +226,7 @@ async function viewPart(it, report) {
   await there('.ui-menu')
   key('Escape')
   await there('.ui-menu', 0)
-  it.page.doubleClick(...await it.centre(zoomButton))
+  it.page.doubleClick(...await it.centre(zoomButton), { clickCount: 2 })
   await zoom('100%')
   key('Escape')
   const [ax, ay] = await it.place('.hicanvas-new-editor [data-shape-id="shape:a"]')
