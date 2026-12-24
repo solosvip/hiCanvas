@@ -99,7 +99,7 @@ const listed = [
   ['host', 'host', ['opening', 'clipboard']], ['host-saving', 'host', ['saving', 'requests']],
   ['host-hands', 'host', ['hands']], ['host-built', 'host', ['built']],
   // The studio interface behind `?ui=studio` (#946), its parts about as long together.
-  ['studio', 'studio', ['shapes', 'pens']], ['studio-view', 'studio', ['view', 'keys']], ['studio-looks', 'studio', ['looks', 'off']],
+  ['studio-compare'], ['studio', 'studio', ['shapes', 'pens']], ['studio-view', 'studio', ['view', 'keys']], ['studio-looks', 'studio', ['looks', 'off']],
   ...shares('clipboard', 3), ...shares('control-clipboard', 4), ['record-conflicts'], ...shares('resource-conflicts', 3), ...readings,
   // One for each of the shell's machines, their parts about as long together (NATIVE-CASE shell in the logs): the app is
   // opened once for all of a machine's, which takes some seven seconds with the board's server (#884).
