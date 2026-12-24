@@ -105,6 +105,7 @@ const listed = [
   ['studio-bar', 'studio', ['bar-shapes', 'bar-words', 'bar-pictures', 'bar-things', 'bar-media']],
   ['studio-ai', 'studio', ['make-image', 'make-agent']],
   ['studio-over', 'studio', ['hints', 'show']],
+  ['studio-compare'],
   ...shares('clipboard', 3), ...shares('control-clipboard', 4), ['record-conflicts'], ...shares('resource-conflicts', 3), ...readings,
   // One for each of the shell's machines, their parts about as long together (NATIVE-CASE shell in the logs): the app is
   // opened once for all of a machine's, which takes some seven seconds with the board's server (#884).
