@@ -133,6 +133,9 @@ try {
       await other.goto(proto.url)
       await other.waitForSelector('.st-dock', { timeout: 60000 })
       await wait(1500)
+      // The talk at its right put away: the product has none yet, and the board is as wide.
+      await other.click('.st-agent header button:last-of-type')
+      await wait(900)
       const a = await bring(it.playwright, `${theme}-${label}-product`, selector, act)
       const b = await bring(other, `${theme}-${label}-prototype`, selector, act)
       await it.playwright.screenshot({ path: join(output, `whole-${theme}-${label}-product.png`) })

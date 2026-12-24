@@ -52,7 +52,7 @@ function Emptiness({ interaction, navigate, app, onOpen, onError }) {
   return h('div', { className: 'st-empty', 'data-testid': 'hint.empty' },
     h('h2', null, text.title), h('p', null, text.text),
     h('div', { className: 'st-empty-ways' },
-      way('picture', ImageUp, text.upload, text.uploadNote, () => interaction.pressToolbarButton('asset')),
+      way('picture', ImageUp, text.upload, text.uploadNote, () => interaction.pressToolbarButton({ media: true })),
       app && way('library', Images, text.library, text.libraryNote, () => onOpen({ name: 'library' }))))
 }
 

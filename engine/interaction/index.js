@@ -440,6 +440,8 @@ export function createCanvasInteraction({
       if (!Number.isFinite(time) || time < 0) throw editFault('input', 'Input time must be a finite, non-negative number of milliseconds.')
       lastTime = Math.max(lastTime, time); minimap.cancel(); navigation.navigate(action, point, lastTime); navigation.finishFrame()
     },
+    // The room an interface keeps round an AI frame just made (camera-navigation.js); what it returns lets go of it (#949).
+    roomForMade(room) { assertActive(); return navigation.roomForMade(room) },
     // Whether `navigate(action)` would do something now; reading it follows the state (#442).
     canNavigate(action) { assertActive(); return navigation.can(action) },
     setCamera(value) {
