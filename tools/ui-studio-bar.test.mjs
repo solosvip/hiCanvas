@@ -27,7 +27,7 @@ test('哪种选中出哪一条：图形和文字一条，图片、裁剪、描�
   assert.equal(barKind([one('bookmark')], null), 'other')
   assert.equal(barKind([one('geo'), one('image')], null), 'many')
   assert.equal(barKind([one('frame')], null, { id: 'shape:frame' }), 'ai', '空的 AI 框不是普通画框')
-  assert.equal(barKind([one('slides')], media('slides'), { id: 'shape:slides' }), 'slides', '还没有页的幻灯片照出它那几个钮')
+  assert.equal(barKind([one('slides')], media('slides'), { id: 'shape:slides', kind: 'slides' }), 'ai', '还没有页的幻灯片先写要做什么')
 })
 
 test('图形、线、画笔、文字各有哪几样样式；图形里有字的多字体和对齐', () => {

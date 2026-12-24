@@ -42,7 +42,7 @@ export function Make({ interaction, generation, make, onSettings, onLeave, onErr
       form.current?.querySelector('textarea').focus({ preventScroll: true })
     }, settles)
     return () => clearTimeout(timer)
-  }, [])
+  }, [panel?.id])
   if (!panel) return null
   const { id, kind, film } = panel, failed = status === 'error', image = kind === 'image'
   const tall = wraps || references.files.length > 0 || Boolean(said)

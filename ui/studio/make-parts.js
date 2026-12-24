@@ -57,7 +57,7 @@ export function FilmStyle({ interaction, id, film, disabled, onError }) {
   const text = useStudioText().make, styles = useUiText().generationPanel.filmStyles
   return h(BarMenu, { label: text.style, now: styles[film.style][0], said: text.named(text.style, styles[film.style][0]), testId: 'make.style', disabled },
     h(Rows, null, Object.entries(styles).map(([style, [name, good]]) => h(Row, {
-      key: style, label: name, note: good, ticked: style === film.style, 'data-testid': `make.style-${style}`,
+      key: style, className: 'st-make-style', label: name, note: good, ticked: style === film.style, 'data-testid': `make.style-${style}`,
       onPick: () => interaction.setFilmOptions({ id, style }).catch(onError),
     }))))
 }

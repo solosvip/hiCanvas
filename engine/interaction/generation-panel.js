@@ -29,12 +29,14 @@ export function describeGenerationPanel({ session, read, selection, targets }) {
 }
 
 // The AI frames whose generation is under way, for a look of its own over each (#963): its id and kind, its
-// name, what the board says of it, and its box, turned by `rotation` about its top left corner.
-export function describeBeingMade({ selection }, frames) {
+// name, what the board says of it, its box, turned by `rotation` about its top left corner, and the boxes of
+// what is drawn over it (`over`), which its look is to leave free.
+export function describeBeingMade({ selection, targets }, frames) {
   return Object.freeze(frames.flatMap(shape => {
     const status = shape.meta.hicanvasGeneration?.status, kind = underWay.has(status) && kindOf(shape), box = kind && selection.get([shape.id])
     return box ? [Object.freeze({
       id: shape.id, kind, name: shape.props.name, status, bounds: Object.freeze({ x: box.x, y: box.y, w: box.w, h: box.h }), rotation: box.rotation,
+      over: Object.freeze(targets.over(shape.id)),
     })] : []
   }))
 }

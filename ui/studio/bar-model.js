@@ -10,8 +10,9 @@ export function barKind(chosen, media, panel) {
   if (!chosen?.length) return null
   if (chosen.length > 1) return 'many'
   const [one] = chosen
+  // Slides with no page yet are asked for as any other AI frame is.
+  if (panel && (!media || panel.kind === 'slides')) return 'ai'
   if (media) return mediaShown(media) ? mediaPartsOf(media) : 'locked'
-  if (panel) return 'ai'
   if (!one.editable) return 'locked'
   if (styled.has(one.type)) return 'styled'
   if (one.type === 'frame' || one.type === 'group') return one.type

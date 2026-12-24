@@ -74,6 +74,11 @@
   max-width: var(--spacing-ui-studio-make-model);
 }
 
+/* A film style and what it is good for, in two lines. */
+.st-root .st-make-style {
+  padding-block: var(--spacing-ui-studio-gap-words);
+}
+
 /* The pictures to go by. */
 .st-make-pictures {
   display: flex;

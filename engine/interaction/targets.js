@@ -31,6 +31,17 @@ export function createSelectionTargets(index, pageId, initial = []) {
   function isShownTarget(id) { return isShown(lineage(id)) }
   // An arrow can hold on to it: what it is in may be locked, only it itself may not.
   function isHoldable(id) { const chain = lineage(id); return isShown(chain) && !chain[0].isLocked }
+  // The boxes of what is drawn over a thing where it stands, locked or not; what is in it is its own (#963).
+  function over(id) {
+    const own = lineage(id).reverse(), box = index.getBounds(id)
+    return !box ? [] : index.query(box).filter(key => {
+      const chain = lineage(key)
+      if (!isShown(chain)) return false
+      chain.reverse()
+      const parts = own.findIndex((record, i) => record !== chain[i])
+      return parts >= 0 && parts < chain.length && order(chain[parts], own[parts]) > 0
+    }).map(key => index.getBounds(key))
+  }
   function validScope(id) { return id !== pageId && index.getRecord(id)?.type === 'group' && isSelectable(id) ? id : pageId }
   function target(id, scope = pageId) {
     let result = id
@@ -97,8 +108,8 @@ export function createSelectionTargets(index, pageId, initial = []) {
       .filter(r => (r.point[axis] - origin[axis]) * sign > 0)
       .sort((a, b) => Math.hypot(a.point.x - origin.x, a.point.y - origin.y) - Math.hypot(b.point.x - origin.x, b.point.y - origin.y))[0]?.id || null
   }
-  return { pageId, records, lineage, isSelectable, isShownTarget, isHoldable, validScope, scopeFor, commonScope, children, roots, target, query, readingOrder,
-    neighbor,
+  return { pageId, records, lineage, isSelectable, isShownTarget, isHoldable, over, validScope, scopeFor, commonScope, children, roots, target, query,
+    readingOrder, neighbor,
     apply(changes) {
       records.applyChanges(changes)
       for (const id of new Set([...Object.keys(changes.added || {}), ...Object.keys(changes.updated || {}), ...Object.keys(changes.removed || {})])) if (index.getRecord(id)?.typeName === 'shape' || widths.has(id)) updateWidth(id, index.getRecord(id))

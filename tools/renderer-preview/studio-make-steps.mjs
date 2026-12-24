@@ -7,7 +7,8 @@ import { hands, tool } from './studio-hands.mjs'
 
 const bar = '[data-testid="studio.bar"]', made = '[data-testid="making"]', prompt = '[data-testid="make.prompt"]'
 const button = id => `[data-testid="${id}"]`
-const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='
+// Orange over blue, 12 by 12.
+const png = 'iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAIAAADZF8uwAAAAGUlEQVR4nGP4tCmNIGIYsorsEqYRRENWEQClqOlxwlM+iwAAAABJRU5ErkJggg=='
 
 // An image service that answers when it is let: with a picture, or that it cannot.
 async function service() {
@@ -95,6 +96,7 @@ const image = {
       // The size: a proportion in one press, one step to undo; a number typed and left with Esc is put back.
       await hand.click(button('make.size'))
       await hand.there('.st-size')
+      await it.steady(() => it.run(`getComputedStyle(document.querySelector('.st-size')).opacity`), '尺寸那块完全出来')
       await it.picture('make-size')
       await hand.click(button('make.ratio-1:1'))
       const square = await it.until(() => hand.shape(frame.id), one => one.props.w === one.props.h, '改成 1:1')
@@ -149,6 +151,7 @@ const agent = {
     const requests = async () => (await it.api('/api/agent/requests')).requests ?? []
     const page = await hand.make('ai-draft', 'AI 网页框')
     assert.equal(page.meta.cowartAiDraftHolder, true)
+    await it.settle()
     await it.picture('make-page')
     await hand.type('一个咖啡馆的首页')
     await hand.click(button('make.send'))
@@ -159,9 +162,12 @@ const agent = {
     // A film: its style from a menu, its length one's own, each kept on the frame.
     const film = await hand.make('ai-film', 'AI 影片框')
     await hand.click(button('make.style'))
+    await it.steady(() => it.run(`getComputedStyle(document.querySelector('[role="menu"]')).opacity`), '风格菜单完全出来')
     await it.picture('make-film-style')
     await hand.click(button('make.style-data-flow'))
     await it.until(() => hand.shape(film.id), one => one.meta.cowartFilmStyle === 'data-flow', '换了风格')
+    // Put where the page being made is, it is seen: the light on the page leaves its place free.
+    assert.match(await it.run(`document.querySelector('${made}').style.clipPath`), /^path\(evenodd/)
     await hand.click(button('make.length'))
     await hand.click(button('make.length-own'))
     await hand.type('24')
