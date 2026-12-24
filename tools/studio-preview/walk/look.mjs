@@ -127,6 +127,19 @@ export function look() {
     } else if (Math.abs(a.y - b.y) > 0.5) found.push(`图标上下不居中 ${name(button)} 差 ${round(a.y - b.y)}`)
     if (alone && Math.abs(a.x - b.x) > 0.5) found.push(`图标左右不居中 ${name(button)} 差 ${round(a.x - b.x)}`)
   }
+  // What a bar holds stays on it; only what hangs from it (a menu, a box of words) may reach outside.
+  const hangs = (one, bar) => {
+    for (let at = one; at && at !== bar; at = at.parentElement) if (/absolute|fixed/.test(getComputedStyle(at).position)) return true
+    return false
+  }
+  for (const bar of parts.filter(one => one.matches('.st-bar, .st-dock, .st-pen, .st-strip'))) {
+    const edge = bar.getBoundingClientRect(),
+      out = [...bar.querySelectorAll('*')].find(one => {
+        const at = one.getBoundingClientRect()
+        return seen(one) && !hangs(one, bar) && (at.right > edge.right + 0.5 || at.left < edge.left - 0.5)
+      })
+    if (out) found.push(`东西伸到条外面 ${name(out)} 超出 ${name(bar)}`)
+  }
   // A button nobody gave a ground still wears the browser's own, a grey slab in the dark.
   for (const button of parts.filter(one => one.tagName === 'BUTTON')) {
     const ground = getComputedStyle(button).backgroundColor
