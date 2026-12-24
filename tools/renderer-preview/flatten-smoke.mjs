@@ -13,6 +13,7 @@ import tls from 'node:tls'
 import { setTimeout as delay } from 'node:timers/promises'
 import { pngPixels } from '../png-pixels.mjs'
 import { lockFunctions } from './copy-image-smoke.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 const check = (value, message) => { if (!value) throw new Error(message) }
 async function until(predicate, label, duration = 30000) {
@@ -156,7 +157,7 @@ export async function flattenSmoke(window, output, probe, stage) {
   const capture = () => evaluate('window.__HICANVAS_FLATTEN_PROBE__.capture()')
   async function load(kind) {
     await window.loadURL(`${origin}/?gallery=flatten&case=${kind}&edgeScrolling=0&reduceMotion=1`)
-    await until(async () => { const state = await evaluate('window.__HICANVAS_RENDERER_PREVIEW__?.getState()'); if (state?.error) throw new Error(state.error); return state?.ready }, '预览')
+    await untilDrawn(evaluate, 30000)
     await until(() => evaluate('window.__HICANVAS_FLATTEN_PROBE__.mediaReady()'), '媒体通道')
     await evaluate("document.querySelector('#canvas').focus();void 0")
     check(await evaluate('window.__HICANVAS_FLATTEN_GUARD__.intact()'), '主框保护失效')

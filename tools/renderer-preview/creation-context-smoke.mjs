@@ -1,6 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { untilDrawn } from './wait-ready.mjs'
 
 const check = (value, message) => { if (!value) throw new Error(message) }
 const scope = state => ({ toolId: state.toolId, creation: state.creation, camera: state.camera, mode: state.mode, count: state.renderedShapes, revision: state.revision })
@@ -17,14 +18,8 @@ export async function creationContextSmoke(target, output) {
   const load = async disabled => {
     const url = new URL(contents.getURL()); url.search = `?gallery=creation&edgeScrolling=0${disabled ? '&shortcuts=0' : ''}`
     await target.loadURL(url.href)
-    const end = Date.now() + 10000
-    while (Date.now() < end) {
-      const value = await state()
-      if (value?.error) throw new Error(value.error)
-      if (value?.ready) { await evaluate("document.querySelector('#canvas').focus();void 0"); return }
-      await delay(20)
-    }
-    throw new Error('创建上下文预览未就绪')
+    await untilDrawn(evaluate)
+    await evaluate("document.querySelector('#canvas').focus();void 0")
   }
   await load(false)
   await key('R'); check((await state()).toolId === 'geo', '创建上下文正例 R 未切工具')

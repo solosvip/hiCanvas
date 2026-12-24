@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { untilDrawn } from './wait-ready.mjs'
 
 const check = (value, message) => { if (!value) throw new Error(message) }
 const close = (a, b) => Math.abs(a - b) < .001
@@ -35,7 +36,7 @@ export async function frameSmoke(target, output, stage) {
   const base = new URL(contents.getURL()).origin
   async function load(kind, suffix = '') {
     await target.loadURL(`${base}/?gallery=frame-interaction&frameCase=${kind}&edgeScrolling=0${suffix}`)
-    await until(async () => { const s = await state(); if (s?.error) throw new Error(s.error); return s?.ready })
+    await untilDrawn(evaluate)
     return state()
   }
   async function undo(before) {

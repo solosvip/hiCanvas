@@ -7,6 +7,7 @@ import { createGistFixtures, routeGistFixtures } from './gist-fixtures.mjs'
 import { embedsInteractionSmoke } from './embeds-interaction-smoke.mjs'
 import { bookmarkMetadataSmoke } from './bookmark-metadata-smoke.mjs'
 import { resizePage, tabModifiers as tab } from './embeds-page.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 // The page's own clipboard and execCommand's copy, cut and paste throw, in the page and in each of its
@@ -170,7 +171,8 @@ export async function embedsSmoke(window, output, probe, { origin, stage, create
   async function open() {
     stages = []
     await window.loadURL(address())
-    return until(s => s.ready, '嵌入夹具')
+    await untilDrawn(evaluate)
+    return state()
   }
 
   // The list of services, a new embed, and the same shape made a bookmark and an embed again.

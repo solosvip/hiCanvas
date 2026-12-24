@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { pngPixels } from '../png-pixels.mjs'
 import { newWebKitPage } from '../webkit-page.mjs'
 import { prepareCopyImageWebKit } from './copy-image-webkit.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 
@@ -247,7 +248,7 @@ export async function printSmoke({ window, manifest, prepared }) {
   await record('paper')
 
   await window.loadURL(`${url}/?gallery=export&case=empty&edgeScrolling=0`)
-  await until(async () => (await state())?.ready, 'empty fixture'); await pointClick({ x: 230, y: 265 })
+  await untilDrawn(evaluate); await pointClick({ x: 230, y: 265 })
   await refuses('Empty page', () => key('P', [mod])); check(await frames() === 0, 'Empty page created a frame'); await record('empty-page')
   check(!prepared.pending.size && prepared.frames.every(row => row.ready && row.resumed), 'Child guards were not acknowledged')
   return { stages: stages.length, papers, proof: prepared.proof, native: prepared.blocked, manual: ['real system print dialog', 'real paper and printer', 'Safari'] }

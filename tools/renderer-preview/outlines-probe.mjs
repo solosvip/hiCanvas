@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { untilDrawn } from './wait-ready.mjs'
 
 // Native input on the board of outlines, and its canvas of lines and handles read
 // back. Every number the checks compare with is a pixel of the legacy overlay
@@ -114,7 +115,7 @@ export function createOutlinesProbe(target, output) {
   async function load(name, theme = 'light') {
     const url = new URL(contents.getURL()); url.search = `?gallery=outlines&outlinesCase=${name}&theme=${theme}&edgeScrolling=0&reduceMotion=1`
     await target.loadURL(url.href)
-    for (const end = Date.now() + 15000; ;) { const value = await state(); if (value?.error) throw new Error(value.error); if (value?.ready) break; check(Date.now() < end, `${name} 未就绪`); await delay(20) }
+    await untilDrawn(evaluate)
     await evaluate("document.head.append(Object.assign(document.createElement('style'),{textContent:'body > :not(#canvas):not([data-outlines-keep]){visibility:hidden}'}));document.querySelector('#canvas').focus();void 0"); await reset()
   }
   async function shot(name) {

@@ -65,6 +65,8 @@ const visibleRuntimeError = () => { const error = session?.state.get().lastError
 const disposers = []
 const cleanup = () => { clearTimeout(cameraTimer); for (const dispose of disposers.splice(0).reverse()) { try { dispose() } catch { /* Continue releasing remaining preview resources. */ } } }
 const host = document.querySelector('#canvas'), status = document.querySelector('#status')
+// Only whether it is drawn: a wait that used getState for it read the whole board each time it asked (#918).
+const readiness = () => ({ ready, error: failure, lastError: interaction?.state.get().lastError || visibleRuntimeError() || null })
 const getState = () => {
   const state = interaction?.state.get()
   return Object.freeze({ ready, error: failure, count: metadata?.count || 0, counts: metadata ? Object.freeze({ ...metadata.counts }) : null, camera: state ? { ...state.camera } : null,
@@ -87,7 +89,7 @@ const getState = () => {
     minimap: state?.minimap ? structuredClone(state.minimap) : null,
     overlays: state ? structuredClone(state.overlays) : [], snapshotReads, renderedShapes: host.querySelectorAll('[data-shape-id]').length, imageCount: host.querySelectorAll('img').length, decodedImages })
 }
-Object.defineProperty(window, '__HICANVAS_RENDERER_PREVIEW__', { value: Object.freeze({ getState, getCamera: () => controls?.getCamera() || null,
+Object.defineProperty(window, '__HICANVAS_RENDERER_PREVIEW__', { value: Object.freeze({ getState, readiness, getCamera: () => controls?.getCamera() || null,
   resetCamera: (camera, { clearSelection = false } = {}) => {
   if (!controls) throw new Error('预览尚未挂载。')
   controls.resetCamera(camera)

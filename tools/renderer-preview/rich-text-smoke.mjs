@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { prepareNodeTextLayout } from '../../server/text-layout.mjs'
 import { getShapeTextLayout, textLayout } from '../../renderer/geometry.js'
 import { richTextCorpus } from './rich-text-corpus.js'
+import { untilDrawn } from './wait-ready.mjs'
 
 // Letters between two formats may rest on another 1/4 px and shadows of notes differ slightly;
 // nothing moves by a pixel. At 2x in WebKit, Hebrew beside numbers stands one device pixel apart, and
@@ -24,11 +25,7 @@ export async function richTextSmoke(target, output, stage) {
   const contents = target.webContents
   const open = async () => {
     await target.loadURL(`${new URL(contents.getURL()).origin}/?gallery=text-editing&edgeScrolling=0`)
-    for (const end = Date.now() + 30000; ; await delay(20)) {
-      const state = await contents.executeJavaScript('window.__HICANVAS_RENDERER_PREVIEW__?.getState()')
-      if (state?.error || Date.now() > end) throw new Error(state?.error ?? '预览未就绪')
-      if (state?.ready) return
-    }
+    await untilDrawn(code => contents.executeJavaScript(code), 30000)
   }
   const call = code => contents.executeJavaScript(`import('/tools/renderer-preview/rich-text-probe.js').then(module => ${code})`)
   const capture = async () => { await delay(150); return contents.capturePage() }

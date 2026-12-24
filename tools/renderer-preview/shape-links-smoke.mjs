@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { prepareEmbedsProbeWebKit } from './embeds-smoke.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 const check = (value, message) => { if (!value) throw new Error(message) }
 const frame = wc => wc.executeJavaScript('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
@@ -119,7 +120,7 @@ export async function shapeLinksSmoke(window, output, probe, origin, stage) {
   }
   async function load() {
     await window.loadURL(new URL('/?gallery=shape-links&edgeScrolling=0', origin).href)
-    await until(s => s.ready, '链接夹具'); await evaluate("document.querySelector('#canvas').focus();void 0")
+    await untilDrawn(evaluate); await evaluate("document.querySelector('#canvas').focus();void 0")
     probe.opens.length = 0
   }
   const record = (s, id) => s.linkRecords.find(r => r.id === id)

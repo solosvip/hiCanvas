@@ -1,4 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises'
+import { untilDrawn } from './wait-ready.mjs'
 const check = (value, message) => { if (!value) throw new Error(message) }
 
 // Reuse the selection gallery and native input; DOM writes only prepare focus
@@ -29,12 +30,7 @@ export async function selectionContextSmoke(target, output, stage) {
     const url = new URL(contents.getURL())
     url.search = `?gallery=selection-semantics${query}`
     await target.loadURL(url.href)
-    for (const end = Date.now() + 15000; ; await delay(20)) {
-      const value = await evaluate('window.__HICANVAS_RENDERER_PREVIEW__?.getState()')
-      if (value?.error) throw new Error(value.error)
-      if (value?.ready) break
-      check(Date.now() < end, '选择规则的画板没有就绪')
-    }
+    await untilDrawn(evaluate)
     await focus('canvas'); await click(120, 120)
     return state()
   }

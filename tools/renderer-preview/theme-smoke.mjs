@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { detailsReadings } from './details-fixture.js'
 import { selectionCorner } from './outlines-probe.mjs'
 import { themeBoard, themeCard, themeFrame, themePaper, themeReadings } from './theme-readings.js'
+import { untilDrawn } from './wait-ready.mjs'
 
 const rgb = hex => [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16))
 const blend = (under, over, alpha) => under.map((value, i) => value + (over[i] - value) * alpha)
@@ -67,7 +68,7 @@ export async function themeSmoke(target, output, stage) {
   }
   async function load(query = 'theme=light') {
     const url = new URL(contents.getURL()); url.search = `?gallery=theme&edgeScrolling=0&${query}`
-    await target.loadURL(url.href); const value = await until(value => value.ready, '就绪')
+    await target.loadURL(url.href); await untilDrawn(evaluate); const value = await state()
     await evaluate("document.head.append(Object.assign(document.createElement('style'),{textContent:'body > :not(#canvas){visibility:hidden}'}));document.querySelector('#canvas').focus();void 0")
     return value
   }

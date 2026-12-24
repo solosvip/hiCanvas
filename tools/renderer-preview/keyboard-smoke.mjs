@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { untilDrawn } from './wait-ready.mjs'
 const check = (value, message) => { if (!value) throw new Error(message) }
 const until = async predicate => {
   const end = Date.now() + 15000
@@ -23,7 +24,7 @@ export async function keyboardSmoke(target, output) {
   const load = async disabled => {
     const url = new URL(contents.getURL()); url.search = disabled ? '?count=500&shortcuts=0' : '?count=500'
     await target.loadURL(url.href)
-    await until(async () => { const value = await state(); if (value?.error) throw new Error(value.error); return value?.ready })
+    await untilDrawn(evaluate)
     await reset(); await focus()
   }
   await load(false)

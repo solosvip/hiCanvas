@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { getShapeTextLayout, createConnectionContext } from '../../renderer/geometry.js'
 import { urlWrapSmoke } from './url-wrap-smoke.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 // Native input only. DOM geometry/selection and the synthetic preview's
 // public read-only state observe the result; no editor/Store mutation via JS. Each stage from a board of its own (#883).
@@ -34,7 +35,7 @@ export async function textEditingSmoke(target, output, stage) {
   const box = selector => evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect();return r&&{x:r.x,y:r.y,w:r.width,h:r.height}})()`)
   async function load(gallery = 'text-editing', extra = '') {
     const url = new URL(contents.getURL()); url.search = `?gallery=${gallery}&edgeScrolling=0${extra}`
-    await target.loadURL(url.href); await until(s => s.ready, '就绪')
+    await target.loadURL(url.href); await untilDrawn(evaluate)
     await evaluate("document.querySelector('#canvas').focus();void 0")
   }
   const remember = async label => {

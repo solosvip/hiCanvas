@@ -5,6 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { pausedFrames, putFile } from './video-frames-smoke.mjs'
 import { startSlowForwarder } from './slow-forward.mjs'
 import { chooserOpenedBy } from './file-chooser.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 const check = (condition, message) => { if (!condition) throw new Error(message) }
 // Where a video's own controls are, on its box `b` (#622), in WebKit on the Mac, at the 320 points
@@ -212,7 +213,7 @@ export async function videoSmoke(window, output, files = null) {
       await window.playwright.route(url => url.href === address.href, forward)
       // WebKit asks again at the new address, which the suite's guard would stop as another origin.
       await window.playwright.route(url => url.origin === slow.url, route => route.continue())
-      await window.playwright.reload(); await until(async () => (await state())?.ready, '大视频重载')
+      await window.playwright.reload(); await untilDrawn(evaluate)
       await evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera({x:${100-large.x},y:${100-large.y},z:1});void 0`); await delay(80)
       await enter(300, 200, id => id === largeId)
       if (!(await videoState(largeId)).paused) await toggle(largeId)

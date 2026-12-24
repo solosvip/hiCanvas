@@ -2,6 +2,7 @@ import { writeFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { rasterFiles } from './image-fixtures.js'
+import { untilDrawn } from './wait-ready.mjs'
 
 export async function imageSmoke(window, output) {
   const contents = window.webContents
@@ -326,7 +327,7 @@ export async function imageImportSmoke(window, output, files) {
   check(!audit.clipboard.length && !audit.uncaught.length, `图片回归触碰系统剪贴板或留下未捕获错误：${JSON.stringify(audit)}`)
   await writeFile(join(output, 'image-import.png'), (await wc.capturePage()).toPNG())
   await window.loadURL(wc.getURL())
-  await until(async () => (await state())?.ready, '刷新恢复')
+  await untilDrawn(evaluate)
   check(JSON.stringify((await state()).imageRecords.sort((a, b) => a.id.localeCompare(b.id))) === JSON.stringify(final.imageRecords.sort((a, b) => a.id.localeCompare(b.id))), '刷新丢失形状/资产/描述')
   await record('reloaded')
   return { chooser: true, nativeFileDrop: true, privateFilePaste: true, mixedImageWebmPaste: true, fileOverHtml: true, formAndCompositionUntouched: true, formats: Object.keys(pixels), coloredPixels: pixels, altEnterEscapeOutside: true, altNarrow: true, errorDuringSave: true, replacementIdentityCropAndUndo: true, batchAndUndo: true, largeCamera: true, sanitizedSvg: true, corruptSvgRejected: true, corruptBatchRollback: true, uploadBatchRollback: true, reload: true, audit }

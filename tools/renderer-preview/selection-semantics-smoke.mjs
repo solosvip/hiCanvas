@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { untilDrawn } from './wait-ready.mjs'
 
 const check = (value, message) => { if (!value) throw new Error(message) }
 // Native input only; the observation API reads state and resets the camera. Each stage from a board of its own (#883).
@@ -33,12 +34,7 @@ export async function selectionSemanticsSmoke(target, output, stage) {
     const url = new URL(target.webContents.getURL())
     url.search = '?gallery=selection-semantics'
     await target.loadURL(url.href)
-    for (const end = Date.now() + 15000; ; await delay(20)) {
-      const value = await evaluate('window.__HICANVAS_RENDERER_PREVIEW__?.getState()')
-      if (value?.error) throw new Error(value.error)
-      if (value?.ready) break
-      check(Date.now() < end, '选择规则的画板没有就绪')
-    }
+    await untilDrawn(evaluate)
     held = false
     await camera({ x: 0, y: 0, z: 1 }); await click(120, 120)
     return selected(['shape:a'])

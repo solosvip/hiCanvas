@@ -10,6 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
 import { stages } from './native-part.mjs'
 import { prepareEmbedsProbeWebKit } from './embeds-smoke.mjs'
+import { untilDrawn } from './wait-ready.mjs'
 
 let browser, target, manifest, finishing = false
 const errors = [], violations = [], samples = [], commits = [], proof = {}
@@ -82,7 +83,7 @@ async function event(type, formats = {}) {
 async function load(gallery) {
   if (await evaluate('Boolean(window.__HICANVAS_RENDERER_PREVIEW__)')) await pageBoundary()
   await target.loadURL(`${manifest.url}/?gallery=${gallery}&board=source&edgeScrolling=0&reduceMotion=1`)
-  await until(s => s?.ready, '夹具加载'); target.webContents.focus()
+  await untilDrawn(evaluate); target.webContents.focus()
   await evaluate(`(()=>{
     const controls=document.createElement('section');controls.id='controls225';controls.style='position:fixed;left:10px;top:100px;z-index:1000;display:grid;gap:8px';
     controls.innerHTML='<button data-control-225="button">ordinary</button><div role="toolbar"><button data-control-225="toolbar-button">toolbar</button></div><a href="#private" data-control-225="anchor">link</a><button aria-haspopup="menu" aria-expanded="false" data-control-225="menu-trigger">menu</button>';
