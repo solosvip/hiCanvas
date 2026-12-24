@@ -30,7 +30,13 @@ export async function pasteSteps(it) {
   const pasted = async (act, what, count = 1) => {
     const before = new Set((await shapesNow()).map(shape => shape.id))
     await act()
-    return until(async () => (await shapesNow()).filter(shape => !before.has(shape.id)), shapes => shapes.length >= count, what)
+    try {
+      return await until(async () => (await shapesNow()).filter(shape => !before.has(shape.id)), shapes => shapes.length >= count, what)
+    } catch (error) {
+      // Whether it was refused, or never pressed: what the page said of it.
+      const said = await shell.evaluate("return [...document.querySelectorAll('.hicanvas-toast, [role=menu]')].map(one => one.textContent)")
+      throw new Error(`${error.message}\n页面上的提示和菜单：${JSON.stringify(said)}`)
+    }
   }
   const words = shape => JSON.stringify(shape.props.richText ?? null)
   // What WebKit keeps of a page's copy for the page's own origin, the board's objects in it as they are.

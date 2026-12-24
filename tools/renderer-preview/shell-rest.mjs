@@ -27,12 +27,16 @@ export async function putAway(it, left, what) {
 
 // Where the first of the page's elements `selector` that says `text` (`whole`: nothing else) is pressed: its middle, once it
 // is what shows there, else null. A menu is in the page before it is given its place, and until then stands outside it:
-// pressed where it was found, nothing was chosen, now and then on a busy Mac (#918).
+// pressed where it was found, nothing was chosen, now and then on a busy Mac (#918). Nor is it pressed while it is still
+// being put there: it stands where it stood a moment before (#948).
 export const pressable = (shell, selector, text, { whole = false } = {}) => shell.evaluate(`
   const found = [...document.querySelectorAll(selector)].find(element => {
     const said = element.textContent.trim()
     return whole ? said === text : said.startsWith(text)
   })
   if (!found) return null
-  const r = found.getBoundingClientRect(), at = [r.left + r.width / 2, r.top + r.height / 2]
-  return found.contains(document.elementFromPoint(...at)) ? at : null`, { selector, text, whole })
+  const middle = () => { const r = found.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] }
+  const before = middle()
+  await new Promise(done => { setTimeout(done, 50) })
+  const at = middle()
+  return at.every((value, i) => value === before[i]) && found.contains(document.elementFromPoint(...at)) ? at : null`, { selector, text, whole })
