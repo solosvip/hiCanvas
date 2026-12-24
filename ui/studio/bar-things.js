@@ -78,7 +78,7 @@ export function Many({ interaction, ids, run, onError }) {
     h('span', { className: 'st-bar-note' }, text.count(ids.length)),
     line('arrange'),
     h(Popover, {
-      side: 'bottom', className: 'st-align', updatePositionStrategy: 'always',
+      side: 'top', className: 'st-align', updatePositionStrategy: 'always',
       trigger: h(Button, { icon: AlignStartVertical, label: text.arrange, disabled: !can.includes('align-left'), 'data-testid': 'bar.arrange' }),
     }, grid(sides), grid(spread)),
     h(Act, { interaction, id: 'pack', icon: LayoutDashboard, label: text.tidy, run }),

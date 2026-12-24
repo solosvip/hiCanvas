@@ -27,9 +27,8 @@ export function Picture({ interaction, chosen, media, run, onError }) {
   }
   return h(Fragment, null,
     h(Button, {
-      icon: Crop, label: text.crop, tip: false, 'data-testid': 'tool.image-crop',
-      onClick: () => run(() => interaction.cropImage({ type: 'start', id: chosen.id })),
-    }, text.crop),
+      icon: Crop, label: text.crop, 'data-testid': 'tool.image-crop', onClick: () => run(() => interaction.cropImage({ type: 'start', id: chosen.id })),
+    }),
     line('more'),
     h(More, { label: text.more, opener, onCloseAutoFocus: after.onCloseAutoFocus },
       h(Rows, null,

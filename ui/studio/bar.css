@@ -103,8 +103,9 @@
 /* What the bar says of what it holds, and why something could not be done. */
 .st-bar-note,
 .st-bar-alert {
-  padding: var(--spacing-none) var(--spacing-sm);
+  padding: var(--spacing-none) var(--spacing-ui-studio-gap-words);
   font-size: var(--text-ui-studio-small);
+  font-variant-numeric: tabular-nums;
   color: var(--color-ui-studio-ink-2);
 }
 
@@ -114,16 +115,20 @@
   white-space: normal;
 }
 
-/* The ways to line up several things, three to a line. */
+/* The ways to line up several things, and under a line the ways to space them out. */
 .st-root .ui-menu.st-align {
   min-width: var(--spacing-none);
-  padding: var(--spacing-xs);
 }
 
 .st-align-grid {
-  display: grid;
-  grid-template-columns: repeat(3, auto);
+  display: flex;
   gap: var(--spacing-ui-studio-gap-tight);
+}
+
+.st-align-grid + .st-align-grid {
+  margin-top: var(--spacing-ui-studio-gap-words);
+  padding-top: var(--spacing-ui-studio-gap-words);
+  border-top: var(--spacing-ui-pixel) solid var(--color-ui-studio-line);
 }
 
 /* The line a description is written in. */
