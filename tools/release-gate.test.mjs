@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { stopped } from './merge-guard.mjs'
 import { fingerprint, fullStamp, markFull } from './native-coverage.mjs'
-import { asRollup, releaseVerdict } from './release-gate.mjs'
+import { asRollup, everyCheck, releaseVerdict } from './release-gate.mjs'
 
 // A release is held to a full local pass on exactly its code and a green cloud on its
 // commit, checked by the tools rather than remembered (#338).
@@ -26,6 +26,19 @@ test('发版闸门：有没提交的改动、没全部通过过、全部通过�
   assert.match(releaseVerdict({ dirty: '', stamp, code: 'abc', checks: [] }), /当前提交上云端检查还没开始.*再发版/)
   assert.match(releaseVerdict({ dirty: '', stamp, code: 'abc', checks: asRollup([{ name: '单元测试 2/3', status: 'completed', conclusion: 'failure' }]) }), /没全过：单元测试 2\/3/)
   assert.match(releaseVerdict({ dirty: '', stamp, code: 'abc', checks: asRollup([{ name: '规则与构建', status: 'in_progress', conclusion: null }]) }), /没跑完/)
+})
+
+test('发版闸门：同一提交跑过几轮、检查结果不止一页时一页页读完；GitHub 给不全就不放行（#937）', () => {
+  const list = Array.from({ length: 135 }, (_, i) => ({ name: `检查 ${i + 1}`, status: 'completed', conclusion: i === 134 ? 'failure' : 'success' }))
+  const github = (runs, total = runs.length) => path => {
+    const page = Number(new URL(path, 'https://github.example/').searchParams.get('page'))
+    return { total_count: total, check_runs: runs.slice((page - 1) * 100, page * 100) }
+  }
+  const asked = checks => releaseVerdict({ dirty: '', stamp: null, code: 'abc', checks: asRollup(checks), rounds: [], local: false })
+  assert.match(asked(everyCheck(github(list), 'abc')), /没全过：检查 135/)
+  assert.equal(everyCheck(github(list.slice(0, 100)), 'abc').length, 100)
+  assert.deepEqual(everyCheck(github([]), 'abc'), [])
+  assert.throws(() => everyCheck(github(list.slice(0, 120), 135), 'abc'), /说有 135 条检查结果，只给了 120 条/)
 })
 
 test('发版闸门：合并后那一轮不是每项都跑（#906），发版前要有手动的整轮全跑过一次', () => {
