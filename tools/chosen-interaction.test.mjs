@@ -1,8 +1,13 @@
 import './test-sandbox.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { toRichText } from '@tldraw/tlschema'
+import { canvasFontFaces } from '../renderer/fonts/manifest.js'
+import { prepareTextLayout } from '../renderer/geometry.js'
 import { creationFixture } from './creation-test-fixture.mjs'
+
+await prepareTextLayout(await Promise.all(canvasFontFaces.map(async face => ({ ...face, bytes: new Uint8Array(await readFile(face.url)) }))))
 
 // #948: what the toolbar over the chosen is told by the editing layer (getChosen).
 const geo = (name, x, y, props = {}) => ({ type: 'create_shape', id: `shape:${name}`, shapeType: 'geo', x, y, props: { w: 100, h: 80, ...props } })
