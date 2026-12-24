@@ -48,7 +48,7 @@ async function reloadWith(it, count) {
 // The tools that make a shape: by its key and by a press, one thing drawn each way and saved.
 async function shapesPart(it, report) {
   await it.load()
-  const { key, click, taken, fromGroup, added, drag, shapes } = hands(it)
+  const { key, click, taken, fromGroup, added, drag, shapes, attribute } = hands(it)
   const made = []
   const draw = async (id, check, { words } = {}) => {
     await taken(id)
@@ -82,6 +82,8 @@ async function shapesPart(it, report) {
     await click(tool(id))
     await draw(id, type(id), options)
   }
+  // Other tools have been in hand since: the shape button still shows the last shape drawn with.
+  assert.equal(await attribute(groupButton('shape'), 'data-testid'), 'tools.arrow')
   report.made = made
   await it.picture('shapes-drawn')
   assert.equal((await shapes()).length, 3 + made.length)
