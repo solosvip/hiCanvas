@@ -9,7 +9,8 @@ import { screenToCanvas } from '../../renderer/geometry.js'
 // an object is only selected.
 // A selection handle opens the object it belongs to, not what lies under it: none
 // for several or a group, and not the corners of a frame, which fit it (#135). Where
-// a picture being cropped is turned, all of it is shown again (N07).
+// a picture being cropped is turned, all of it is shown again (N07). An interface with a
+// menu of its own for nothing takes that press over (#949).
 const swapped = { rectangle: 'check-box', 'check-box': 'rectangle' }
 export function createDoubleClick(context) {
   const { session, index, pick, read, change, canCreate } = context
@@ -28,7 +29,13 @@ export function createDoubleClick(context) {
     if (type === 'embed') return context.embeds.interact(id)
     return context.textEditing.begin(id)
   }
+  let blank = null
   return {
+    // `handler(point)`, the point on screen, stands for the text made on nothing until what this returns is called.
+    takeBlank(handler) {
+      blank = handler
+      return () => { if (blank === handler) blank = null }
+    },
     at(input) {
       const point = screenToCanvas(input.point, read().camera), id = pick.target(point), type = index.getRecord(id)?.type
       if (id && input.shiftKey) return
@@ -37,6 +44,7 @@ export function createDoubleClick(context) {
         const inner = pick.target(point)
         if (inner) change({ selectedIds: [inner] })
       } else if (type === 'image' || type === 'video' || type === 'embed' || context.textEditing.canBegin(id)) return open(id, input)
+      else if (!id && blank) return blank({ x: input.point.x, y: input.point.y })
       else if (canCreate()) return context.textEditing.create(point)
     },
     handle(input, ids, { id: name }) {

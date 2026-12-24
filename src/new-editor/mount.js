@@ -111,7 +111,7 @@ export async function mountNewEditor(host, {
       handleMetrics: canvasHandleMetrics, viewport: { w: canvas.clientWidth, h: canvas.clientHeight },
       theme: { preference: 'system', system: system() }, openLink,
       onRequestFocus: target => { if (target === 'canvas') canvas.focus({ preventScroll: true }) },
-      chooseMedia: () => media?.choose(), output: output.port, flatten,
+      chooseMedia: point => media?.choose(point), output: output.port, flatten,
     })
     disposers.push(() => interaction.dispose())
     // The preferences kept on this machine, before anything is drawn (#458), and the 界面语言 (#537).

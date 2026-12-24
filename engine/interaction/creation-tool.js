@@ -96,15 +96,20 @@ export function createCreationTool(context, definition) {
       report(error); throw error
     })
   }
-  function activateAtCenter() {
+  // Made at a point of the screen with no press of the tool's own, and the tool left again.
+  function activateAt(screenPoint) {
     cancel()
-    const { w, h } = read().viewport
-    start({ x: w / 2, y: h / 2 }, null, true)
+    start(screenPoint, null, true)
     preview(defaultBounds(gesture.point))
     return finish()
   }
+  function activateAtCenter() {
+    const { w, h } = read().viewport
+    return activateAt({ x: w / 2, y: h / 2 })
+  }
   return {
     cancel,
+    activateAt,
     activateAtCenter,
     dispatch(input) {
       if (input.type === 'pointer_down') return down(input)

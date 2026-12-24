@@ -1,4 +1,4 @@
-import { createElement as h, Fragment, StrictMode, useRef, useState } from 'react'
+import { createElement as h, Fragment, StrictMode, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useValue } from '@tldraw/state-react'
 import { Minimize } from 'lucide-react'
@@ -7,12 +7,16 @@ import { UiRoot } from '../kit/index.js'
 import { UiLanguage } from '../language.js'
 import { useFocusMode } from '../focus-mode.js'
 import { useRemembered } from '../remembered.js'
+import { BoardMenu } from './board-menu.js'
+import { CreateMenu } from './create-menu.js'
 import { Corner } from './corner.js'
 import { Dock } from './dock.js'
 import { StudioLanguage, useStudioText } from './language.js'
+import { LinkWindow } from './link-window.js'
 import { Button, keyText } from './parts.js'
 import { Pen } from './pen.js'
 import { Strip } from './strip.js'
+import { AfterWindow } from './window.js'
 import { Windows, useWindows } from './windows.js'
 import { Bars } from './bars.js'
 import { Making } from './making.js'
@@ -32,16 +36,22 @@ import { Making } from './making.js'
 // - `holdPicture(address, points)`: a small copy of a picture, { file, letGo() };
 // - `connection`: the desktop app, which connects an AI outside, { skillStatus(), copySkillPrompt(),
 //   chooseSkillDirectory() }, or null in a browser;
-// - `logo`, an address, and `focusBoard()`, which gives the keys back to the board.
+// - `logo`, an address, and `focusBoard()`, which gives the keys back to the board;
+// - `stand({ theme, shift })`, told the theme and the dock's step aside, for what of its own it stands beside.
 // `media` is what the bar over a chosen picture, video, page or slide set does with it (#948, bars.js), and
 // `generation` what an AI frame is filled with (#963, make-bar.js).
-export function StudioUi({ interaction, beginToolDrag, navigate, attachMinimap, app = null, media = {}, generation = null, onError = () => {}, describe }) {
+export function StudioUi({
+  interaction, beginToolDrag, navigate, attachMinimap, media = {}, generation = null, app = null, onError = () => {}, describe,
+}) {
   const theme = useValue('studio theme', () => interaction.state.get().theme, [interaction])
   const calm = useValue('studio less motion', () => Boolean(interaction.state.get().reduceMotion), [interaction])
   const language = useValue('studio language', () => interaction.state.get().language, [interaction])
   const alone = useFocusMode(interaction)
   // Whether the strip stands over the dock, where the two do not fit side by side (the dock says).
   const [raised, setRaised] = useState(false)
+  // What of the editor's stands outside the interface is told the theme and how far the dock has stepped aside.
+  const stand = useCallback((next, shift) => { setRaised(next); app?.stand?.({ shift }) }, [app])
+  useEffect(() => { app?.stand?.({ theme }) }, [app, theme])
   // The minimap is up or not as last left, here or in the default interface.
   const [folded, setFolded] = useRemembered('minimap', true), map = { open: !folded, turn: () => setFolded(!folded) }
   const stage = useRef(null), { window, open } = useWindows(interaction, stage)
@@ -51,13 +61,16 @@ export function StudioUi({ interaction, beginToolDrag, navigate, attachMinimap, 
         app && h(Corner, { interaction, navigate, map, theme, app, onOpen: open, onError }),
         h(Strip, { interaction, navigate, attachMinimap, map, raised, onError }),
         h(Pen, { interaction, onError }),
-        h(Dock, { interaction, beginToolDrag, onRaised: setRaised, onError }),
+        h(Dock, { interaction, beginToolDrag, onRaised: stand, onError }),
         h(Making, { interaction }),
         h(Bars, {
           interaction, media, generation, onSettings: app && (() => open({ name: 'settings', tab: 'models' })),
           onLeave: () => app ? app.focusBoard() : stage.current.ownerDocument.activeElement?.blur(), onError,
         }))),
-      app && h(Windows, { interaction, window, app, theme, onClose: () => open(null), onError }))))
+      app && h(Windows, { interaction, window, app, theme, onClose: () => open(null), onError }),
+      // The menu of a right press, and the window a link is written in (#949).
+      h(BoardMenu, { interaction, navigate, media, onOpen: open, onError }), h(CreateMenu, { interaction, onError }),
+      h(AfterWindow.Provider, { value: app?.focusBoard ?? (() => {}) }, h(LinkWindow, { interaction })))))
 }
 
 // What 专注模式 leaves: one button that brings the tools back.
@@ -69,13 +82,13 @@ function Back({ interaction, onError }) {
   }, text.showTools)
 }
 
-export function mountStudioUi(host, { interaction, beginToolDrag, navigate, attachMinimap, app, media, generation, onError, describe }) {
+export function mountStudioUi(host, { interaction, beginToolDrag, navigate, attachMinimap, media, generation, app, onError, describe }) {
   const element = host.ownerDocument.createElement('div')
   element.className = 'st-host'
   // The board takes the studio's paper and blue (the host's sheet), only while it is up.
   host.classList.add('st-app')
   host.append(element)
   const root = createRoot(element)
-  root.render(h(StrictMode, null, h(StudioUi, { interaction, beginToolDrag, navigate, attachMinimap, app, media, generation, onError, describe })))
+  root.render(h(StrictMode, null, h(StudioUi, { interaction, beginToolDrag, navigate, attachMinimap, media, generation, app, onError, describe })))
   return { unmount: () => { root.unmount(); element.remove(); host.classList.remove('st-app') } }
 }

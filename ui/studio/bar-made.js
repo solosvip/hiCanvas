@@ -1,11 +1,12 @@
-import { createElement as h, Fragment } from 'react'
+import { createElement as h, Fragment, useRef } from 'react'
 import { Check, Download, ImageDown, Play, Replace, ScanText, TriangleAlert, Type } from 'lucide-react'
+import { useAfterClose } from '../after-close.js'
 import { useExportJob } from '../export-job.js'
 import { Menu } from '../kit/index.js'
 import { useDescribe, useUiText } from '../language.js'
 import { annotationsOf, exportFormats } from '../media-parts.js'
 import { usePageEdit } from '../page-edit.js'
-import { followed, More, SendRow, line } from './bar-parts.js'
+import { followed, LinkRow, More, SendRow, line } from './bar-parts.js'
 import { useStudioText } from './language.js'
 import { Row, Rows } from './menu-parts.js'
 import { Button } from './parts.js'
@@ -64,8 +65,9 @@ export function Slides({ chosen, media, onPresent }) {
       h(More, { label: text.more }, h(Rows, null, annotationsOf('slides').map(kind => h(SendRow, { key: kind, kind, id: chosen.id, send: media.annotate }))))))
 }
 
-export function Video({ chosen, media, interaction, run }) {
+export function Video({ chosen, media, interaction, run, onError }) {
   const text = useStudioText().bar
+  const opener = useRef(null), after = useAfterClose(opener, onError)
   return h(Fragment, null,
     h(Button, { icon: Replace, label: text.replaceVideo, 'data-testid': 'tool.video-replace', onClick: () => run(() => media.replace(chosen.id)) }),
     h(Button, {
@@ -75,5 +77,7 @@ export function Video({ chosen, media, interaction, run }) {
     h(Button, {
       icon: ScanText, label: text.alt, 'data-testid': 'tool.video-alt-text',
       onClick: () => run(() => interaction.imageAlt({ type: 'start', id: chosen.id })),
-    }))
+    }),
+    line('more'),
+    h(More, { label: text.more, opener, onCloseAutoFocus: after.onCloseAutoFocus }, h(LinkRow, { interaction, id: chosen.id, after })))
 }

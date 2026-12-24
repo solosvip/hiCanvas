@@ -2,7 +2,6 @@ import { matchesCanvasShortcut } from './shortcuts.js'
 import { atom } from '@tldraw/state'
 import { checkedCamera, createSpatialIndex, screenToCanvas } from '../../renderer/geometry.js'
 import { normalizeInput } from './input.js'
-import { createSelectionTool } from './select.js'
 import { createSelectionFrame } from './selection-frame.js'
 import { checkedHandleMetrics } from './selection-handles.js'
 import { createSelectionChrome, selectionChrome } from './selection-chrome.js'
@@ -17,7 +16,6 @@ import { createClipboardActions } from './clipboard.js'
 import { createHeldInput } from './held-input.js'
 import { createDuplicateMemory } from './duplicate-memory.js'
 import { followGrouping } from './grouping-history.js'
-import { createHandTool } from './camera-pan.js'
 import { createCameraContent } from './camera-content.js'
 import { createCameraNavigation } from './camera-navigation.js'
 import { checkedViewport } from './camera-math.js'
@@ -25,28 +23,17 @@ import { createMinimapInteraction } from './minimap.js'
 import { checkedInputContext, createKeyboardInput } from './keyboard-input.js'
 import { createImageCrop } from './image-crop.js'
 import { createClickCounter } from './click-count.js'
-import { createDrawTool, createHighlightTool } from './draw.js'
 import { createDrawShortcuts } from './draw-shortcuts.js'
-import { createEraserTool } from './eraser.js'
-import { createLaserTool } from './laser.js'
-import { createGeoTool } from './create-geo.js'
-import { createFrameTool } from './create-frame.js'
 import { createCreationControls } from './creation-controls.js'
-import { createAiImageTool } from './create-ai-image.js'
-import { createAiDraftTool } from './create-ai-draft.js'
-import { createAiFilmTool } from './create-ai-film.js'
-import { createAiSlidesTool } from './create-ai-slides.js'
 import { creationToolIds } from './creation-presets.js'
 import { createTextEditing } from './text-editing.js'
-import { createTextTool } from './create-text.js'
-import { createAnnotationTool } from './create-annotation.js'
 import { createTextInput } from './text-input.js'
 import { createDoubleClick } from './double-click.js'
+import { createAt } from './create-at.js'
+import { canvasToolRegistry } from './tool-registry.js'
 import { createTextLinks } from './text-links.js'
-import { createArrowTool, createLineTool } from './create-connection.js'
 import { createConnectionEditing } from './connection-editing.js'
 import { hoveredPoint, isTouch } from './point-handles.js'
-import { createNoteTool } from './create-note.js'
 import { createNoteEditing } from './note-editing.js'
 import { createThemeSession } from './theme.js'
 import { createToolbarButtons } from './toolbar-buttons.js'
@@ -76,9 +63,7 @@ const seal = overlay => Object.freeze({ ...overlay, bounds: Object.freeze({ ...o
 // button/buttons; key events carry key/code/repeat/isComposing and optional IME
 // keyCode 229; wheel carries CSS-pixel delta. Hosts report inputContext with the
 // setter on focus/composition changes; keyboard-input decides which keys reach tools.
-// Products choose allowed tools from this registry; tool state never enters the
-// document Store. Future tools get the same normalized input and context.
-export const canvasToolRegistry = Object.freeze({ select: createSelectionTool, hand: createHandTool, text: createTextTool, annotation: createAnnotationTool, note: createNoteTool, line: createLineTool, arrow: createArrowTool, draw: createDrawTool, highlight: createHighlightTool, eraser: createEraserTool, laser: createLaserTool, geo: createGeoTool, frame: createFrameTool, 'ai-image': createAiImageTool, 'ai-draft': createAiDraftTool, 'ai-film': createAiFilmTool, 'ai-slides': createAiSlidesTool })
+export { canvasToolRegistry }
 
 // Optional handleMetrics are screen CSS pixels: cornerHit/edgeHit are
 // half-extents, rotationOffset is per-axis, rotationRadius is a radius.
@@ -220,8 +205,8 @@ export function createCanvasInteraction({
     snapping: setSnapping, creation: patch => creation.setOptions(patch), theme: patch => themes.set(patch),
     keyboard: ({ enabled }) => keyboard.shortcuts(enabled), edge: ({ enabled }) => setEdgeScrolling(enabled),
   } }, { inputDevice, invertZoom, reduceMotion })
-  // Choosing pictures or videos is the host's; it waits while an import is under way (#400).
-  const openMedia = () => { if (!chooseMedia || mediaImportWaits(read())) return false; chooseMedia(); return true }
+  // Choosing pictures or videos is the host's, at `point` of the screen where one is given; it waits while an import is under way (#400).
+  const openMedia = point => { if (!chooseMedia || mediaImportWaits(read())) return false; chooseMedia(point); return true }
   const toolbarButtons = createToolbarButtons({ creation, openMedia })
   cropTool = createImageCrop(context, onRequestFocus)
   navigation = createCameraNavigation({
@@ -427,6 +412,9 @@ export function createCanvasInteraction({
     // (toolbar-buttons.js); `tools` are the tools this product lets it show.
     pressToolbarButton(button) { assertActive(); return toolbarButtons.press(button) },
     numberToolbarButtons(buttons) { assertActive(); toolbarButtons.number(buttons) },
+    // A double press on nothing taken over by an interface's own menu, and what that menu puts there (#949).
+    takeBlankDoubleClick(handler) { assertActive(); return context.doubleClick.takeBlank(handler) },
+    createAt(kind, point) { assertActive(); return createAt(context, { kind, point, canUse: id => toolIds.includes(id), switchTool: setTool, openMedia }) },
     setWrapMode(enabled) { assertActive(); change({ isWrapMode: Boolean(enabled) }) },
     select(way) { assertActive(); if (session.state.get().isBlocked) return false; navigation.cancel(); cancelTool(); return selectionNavigation.run(way) },
     // 跳到画布内容 (I01): the first object in reading order chosen and brought into view, and the keys to the board, empty or not.

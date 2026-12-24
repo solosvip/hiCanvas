@@ -2,7 +2,7 @@ import { createElement as h, Fragment, useRef, useState } from 'react'
 import { useValue } from '@tldraw/state-react'
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalDistributeCenter, AlignStartHorizontal,
-  AlignStartVertical, AlignVerticalDistributeCenter, Combine, Group, ImageDown, LayoutDashboard, LockOpen, Shrink, Ungroup,
+  AlignStartVertical, AlignVerticalDistributeCenter, Combine, Group, ImageDown, LayoutDashboard, Shrink, Ungroup,
 } from 'lucide-react'
 import { canvasShortcutFor } from '../../engine/index.js'
 import { useAfterClose } from '../after-close.js'
@@ -13,7 +13,7 @@ import { useStudioText } from './language.js'
 import { Row, Rows } from './menu-parts.js'
 import { Button, keyText } from './parts.js'
 
-// The bars of several things, a frame, a group, what is locked, and what has nothing of its own (#948).
+// The bars of several things, a frame, a group, and what has nothing of its own (#948).
 
 const sides = [
   ['align-left', AlignStartVertical], ['align-center-horizontal', AlignCenterVertical], ['align-right', AlignEndVertical],
@@ -78,7 +78,7 @@ export function Many({ interaction, ids, run, onError }) {
     h('span', { className: 'st-bar-note' }, text.count(ids.length)),
     line('arrange'),
     h(Popover, {
-      side: 'bottom', className: 'st-align', updatePositionStrategy: 'always',
+      side: 'top', className: 'st-align', updatePositionStrategy: 'always',
       trigger: h(Button, { icon: AlignStartVertical, label: text.arrange, disabled: !can.includes('align-left'), 'data-testid': 'bar.arrange' }),
     }, grid(sides), grid(spread)),
     h(Act, { interaction, id: 'pack', icon: LayoutDashboard, label: text.tidy, run }),
@@ -107,15 +107,6 @@ export function Grouped({ interaction, run, onError }) {
     line('merge'),
     h(Merge, { interaction, run }),
     h(Save, { interaction, run, onError }))
-}
-
-export function Locked({ interaction, run }) {
-  const text = useStudioText().bar
-  return h(Fragment, null,
-    h('span', { className: 'st-bar-note' }, text.locked),
-    h(Button, {
-      icon: LockOpen, label: text.unlock, tip: false, 'data-testid': 'bar.unlock', onClick: () => run(() => interaction.runAction('toggle-lock')),
-    }, text.unlock))
 }
 
 export const Other = ({ interaction, run, onError }) => h(Save, { interaction, run, onError })

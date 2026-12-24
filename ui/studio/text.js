@@ -70,6 +70,15 @@ export const studioText = Object.freeze({
     copy: '复制接入指令', change: '换个目录', choose: '选目录', desktopOnly: '在 hiCanvas 桌面应用里才能复制接入指令。',
     foot: '技能跟着应用更新；找不到该放哪时由你选。AI 用应用自带的运行环境，不用另装 Node。',
   }),
+  // The right-click menu (#949), where its words are not the default menu's.
+  create: Object.freeze({ label: '在这里新建', text: '文字', picture: '放图片', ai: 'AI 图片', frame: '画框', note: '便签' }),
+  export: Object.freeze({
+    title: '导出', what: '导出什么', all: '整块画板', chosen: '选中的', format: '格式', background: '带底色', go: '导出',
+  }),
+  boardMenu: Object.freeze({
+    order: '上下顺序', front: '移到最上', forward: '上移一层', backward: '下移一层', back: '移到最下', arrange: uiText.contextMenu.arrange,
+    lock: '锁定', unlock: '解锁', copyImage: '复制为图片', copySvg: '复制为 SVG',
+  }),
   // The bar over what is chosen (#948), as the approved prototype's words.
   bar: Object.freeze({
     name: '选中后的工具', more: '更多', named: (what, now) => `${what}：${now}`, mixed: '不一样',
@@ -86,7 +95,7 @@ export const studioText = Object.freeze({
     flipX: '左右翻转', flipY: '上下翻转', turn: '转 90°', download: imageToolbar.download,
     alt: imageToolbar.alt,
     arrange: '对齐', tidy: '整理', group: '编组', ungroup: '解组', merge: '合成一张图', fit: '贴合内容', unframe: '拆掉画框',
-    count: n => `${n} 样`, export: '导出', exportAs: format => `导出为 ${format}`, locked: '已锁定', unlock: '解锁',
+    count: n => `${n} 样`, export: '导出', exportAs: format => `导出为 ${format}`,
     rewrite: '改文字', present: '演示', replaceVideo: '换一个视频', downloadVideo: '下载视频',
   }),
   // Over an AI frame (#963): the line that says what to fill it with, what goes with it, and how it goes.

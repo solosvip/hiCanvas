@@ -1,5 +1,5 @@
 // The parts of the studio interface's check (./studio-check.mjs) for the bar over what is chosen (#948): each kind of
-// thing chosen (drawn things, words, pictures; several, a frame, a group, a locked one; a video, a web page, slides),
+// thing chosen (drawn things, words, pictures; several, a frame, a group; a video, a web page, slides; none for a locked one),
 // its buttons pressed, and what the local service then keeps. The three hollow rectangles of the board are joined by
 // things of their own (another hand's).
 import assert from 'node:assert/strict'
@@ -110,6 +110,14 @@ async function shapesPart(it, report) {
   await became('g', one => one.opacity, 0.5, '不透明度存下')
   it.undo()
   await became('g', one => one.opacity, 1, '⌘Z 退回不透明度')
+  // The link window opens once the menu has closed, with the caret in it.
+  await from('bar.more', button('bar.link'))
+  await it.until(() => it.run('document.activeElement?.className'), name => name === 'st-field', '链接框里有光标')
+  it.page.insertText('https://example.com/a')
+  await it.settle()
+  key('Enter')
+  await became('g', prop('url'), 'https://example.com/a', '链接存下')
+  await there('.st-link', 0)
 
   // Zoomed and moved, it goes with the shape, and its buttons are not drawn again.
   await it.run(`window.__drawn = 0
@@ -287,7 +295,7 @@ async function picturesPart(it, report, output) {
   report.alt = (await now()).props.altText
 }
 
-// Several things: lined up, tidied, grouped and taken apart, made one picture, saved. Then a frame and a locked one.
+// Several things: lined up, tidied, grouped and taken apart, made one picture, saved. Then a frame, and a locked one.
 async function thingsPart(it, report) {
   const solid = (id, x, y) => shape(id, 'geo', x, y, { w: 120, h: 80, fill: 'solid' })
   await drawnWith(it, [
@@ -357,17 +365,19 @@ async function thingsPart(it, report) {
   it.undo()
   await it.until(async () => (await shapes()).some(one => one.id === 'shape:f'), Boolean, '⌘Z 退回画框')
 
-  // Locked (by another hand): the right press chooses it, and the bar unlocks it.
+  // Locked (by another hand): no bar comes up over it, with its menu open or put away (#482: it is chosen only
+  // while the menu is open, and the menu unlocks it).
   await it.elsewhere([{ type: 'toggle_lock', ids: ['shape:p'] }])
   await became('p', one => one.isLocked, true, '锁上')
   it.press([900, 640])
   await there(bar, 0)
   for (const type of ['mouseDown', 'mouseUp']) it.page.sendInputEvent({ type, x: 620, y: 300, button: 'right', clickCount: 1 })
-  await there(button('bar.unlock'))
+  await there('[role="menu"]')
   await it.settle()
-  await it.picture('bar-locked')
-  await click(button('bar.unlock'))
-  await became('p', one => one.isLocked, false, '解锁存下')
+  await there(bar, 0)
+  key('Escape')
+  await there('[role="menu"]', 0)
+  await there(bar, 0)
   report.things = true
 }
 
@@ -412,7 +422,10 @@ async function mediaPart(it, report, output) {
     { ...shape('deck', 'frame', 760, 480, { w: 360, h: 220 }), meta: { cowartAiSlides: true } },
     made('slide', 20, 20, { w: 320, h: 180 }, { parentId: 'shape:deck' }),
   ])
-  await it.until(() => saved('slide'), Boolean, '网页和幻灯片放上去')
+  // Drawn, not merely saved: a press before the window has them chooses nothing.
+  await there(onBoard('page'))
+  await there(onBoard('slide'))
+  await it.settle()
   it.press([250, 530])
   await chosen('shape:page')
   await it.picture('bar-page')

@@ -79,6 +79,14 @@ export const studioTextEn = Object.freeze({
     desktopOnly: 'The setup instruction can be copied in the hiCanvas desktop app.',
     foot: 'The skill updates with the app; if its folder can’t be found, you choose one. The AI uses the app’s own runtime, so there is no Node to install.',
   }),
+  create: Object.freeze({ label: 'New Here', text: 'Text', picture: 'Add Pictures', ai: 'AI Image', frame: 'Frame', note: 'Note' }),
+  export: Object.freeze({
+    title: 'Export', what: 'What', all: 'Whole board', chosen: 'Selection', format: 'Format', background: 'Background', go: 'Export',
+  }),
+  boardMenu: Object.freeze({
+    order: 'Order', front: 'Bring to Front', forward: 'Bring Forward', backward: 'Send Backward', back: 'Send to Back', arrange: uiTextEn.contextMenu.arrange,
+    lock: 'Lock', unlock: 'Unlock', copyImage: 'Copy as Image', copySvg: 'Copy as SVG',
+  }),
   bar: Object.freeze({
     name: 'Selection tools', more: 'More', named: (what, now) => `${what}: ${now}`, mixed: 'Mixed',
     colour: stylePanel.color, colours: stylePanel.colors, fill: stylePanel.fill, fills: stylePanel.fills, opacity: stylePanel.opacity,
@@ -94,8 +102,8 @@ export const studioTextEn = Object.freeze({
     flipX: 'Flip horizontal', flipY: 'Flip vertical', turn: 'Rotate 90°', download: imageToolbar.download,
     alt: imageToolbar.alt,
     arrange: 'Align', tidy: 'Tidy up', group: 'Group', ungroup: 'Ungroup', merge: 'Merge into one image', fit: 'Fit to content',
-    unframe: 'Remove frame', count: n => `${n} items`, export: 'Export', exportAs: format => `Export as ${format}`, locked: 'Locked',
-    unlock: 'Unlock', rewrite: 'Edit text', present: 'Present', replaceVideo: 'Replace video', downloadVideo: 'Download video',
+    unframe: 'Remove frame', count: n => `${n} items`, export: 'Export', exportAs: format => `Export as ${format}`,
+    rewrite: 'Edit text', present: 'Present', replaceVideo: 'Replace video', downloadVideo: 'Download video',
   }),
   make: Object.freeze({
     names: Object.freeze({ image: tools['ai-image'], page: tools['ai-draft'], film: tools['ai-film'], slides: tools['ai-slides'] }),

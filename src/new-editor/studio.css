@@ -26,3 +26,185 @@
   [data-generation-status="pending"], [data-generation-status="working"], [data-generation-status="waiting"]) {
   visibility: hidden;
 }
+
+/* Short notices in the studio's look (#949): a bubble over the middle of the dock, stepping aside with it, and over any
+   window; over the tool's colours while they are up. */
+.st-app ~ .hicanvas-new-editor-toasts {
+  right: var(--spacing-none);
+  bottom: calc(var(--spacing-ui-studio-edge) + var(--spacing-ui-studio-dock) + var(--spacing-ui-studio-edge));
+  left: var(--spacing-none);
+  z-index: var(--layer-ui-studio-notice);
+  align-items: center;
+  translate: var(--st-dock-shift, var(--spacing-none));
+  transition: translate var(--motion-ui-studio-slow) var(--ease-ui-studio-ease);
+}
+
+.st-app:has(.st-pen) ~ .hicanvas-new-editor-toasts {
+  bottom: calc(2 * var(--spacing-ui-studio-edge) + var(--spacing-ui-studio-dock) + var(--spacing-ui-studio-bar) + var(--spacing-sm));
+}
+
+.st-app ~ .hicanvas-new-editor-toasts .hicanvas-toast {
+  align-items: center;
+  gap: var(--spacing-sm);
+  box-sizing: border-box;
+  min-width: var(--spacing-none);
+  max-width: var(--spacing-ui-studio-notice-most);
+  min-height: var(--spacing-ui-studio-strip);
+  padding: var(--spacing-xs) var(--spacing-xs) var(--spacing-xs) var(--spacing-md);
+  border-radius: var(--radius-lg);
+  background: var(--color-ui-studio-tip);
+  color: var(--color-ui-studio-tip-ink);
+  box-shadow: var(--shadow-ui-studio-tip);
+  font-family: var(--font-ui-studio-text);
+  font-size: var(--text-ui-studio-text);
+  line-height: var(--leading-ui-studio-text);
+  text-wrap: pretty;
+  animation: st-notice-in var(--motion-ui-studio-slow) var(--ease-ui-studio-ease);
+}
+
+@keyframes st-notice-in {
+  from { opacity: var(--opacity-ui-studio-unseen); translate: var(--spacing-none) var(--spacing-ui-studio-rise-far); }
+}
+
+/* Only what went wrong has a picture before its words. */
+.st-app ~ .hicanvas-new-editor-toasts .hicanvas-toast-icon {
+  display: none;
+}
+
+.st-app ~ .hicanvas-new-editor-toasts .hicanvas-toast[data-severity="error"] .hicanvas-toast-icon {
+  display: block;
+  padding: var(--spacing-none);
+  color: var(--color-ui-studio-tip-warn);
+}
+
+.st-app ~ .hicanvas-new-editor-toasts .hicanvas-toast-text {
+  gap: var(--spacing-none);
+  max-width: none;
+  padding: var(--spacing-none);
+}
+
+.st-app ~ .hicanvas-new-editor-toasts :is(.hicanvas-toast-title, .hicanvas-toast-description) {
+  font-family: var(--font-ui-studio-text);
+  font-size: var(--text-ui-studio-text);
+  line-height: var(--leading-ui-studio-text);
+}
+
+.st-app ~ .hicanvas-new-editor-toasts .hicanvas-toast-title {
+  font-weight: var(--font-weight-ui-studio-text);
+}
+
+.st-app ~ .hicanvas-new-editor-toasts .hicanvas-toast-description {
+  color: var(--color-ui-studio-tip-ink-2);
+}
+
+.st-app ~ .hicanvas-new-editor-toasts .hicanvas-toast-close {
+  align-self: center;
+  min-width: var(--spacing-none);
+  height: var(--spacing-ui-studio-small);
+  margin: var(--spacing-none);
+  padding: var(--spacing-none) var(--spacing-sm);
+  border-radius: var(--radius-md);
+  color: var(--color-ui-studio-tip-ink-2);
+  font-family: var(--font-ui-studio-text);
+  font-size: var(--text-ui-studio-text);
+  font-weight: var(--font-weight-ui-studio-name);
+  line-height: var(--leading-ui-studio-text);
+  text-align: center;
+}
+
+.st-app ~ .hicanvas-new-editor-toasts .hicanvas-toast-close::after {
+  content: none;
+}
+
+.st-app ~ .hicanvas-new-editor-toasts .hicanvas-toast-close:is(:hover, :focus-visible) {
+  background: var(--color-ui-studio-tip-hover);
+  color: var(--color-ui-studio-tip-ink);
+}
+
+/* The long notices (what is not saved yet, a conflict, a line of the editor's own) as cards of the studio's, under the
+   top bar in the middle, over any window. */
+.st-app ~ :is(.hicanvas-new-editor-alerts, .hicanvas-new-editor-notice) {
+  top: calc(var(--spacing-ui-studio-edge) + var(--spacing-ui-studio-bar) + var(--spacing-ui-studio-edge));
+  z-index: var(--layer-ui-studio-notice);
+  font-family: var(--font-ui-studio-text);
+  font-size: var(--text-ui-studio-text);
+  line-height: var(--leading-ui-studio-text);
+}
+
+.st-app ~ .hicanvas-new-editor-alerts {
+  right: var(--spacing-none);
+  left: var(--spacing-none);
+  align-items: center;
+}
+
+.st-app ~ .hicanvas-new-editor-notice {
+  right: var(--spacing-none);
+  left: var(--spacing-none);
+  margin-inline: auto;
+}
+
+/* The words narrow and wrap beside the buttons, which keep to one line at the right. */
+.st-app ~ .hicanvas-new-editor-notice,
+.st-app ~ .hicanvas-new-editor-alerts :is(.hicanvas-save-feedback, .hicanvas-conflict-notice) {
+  box-sizing: border-box;
+  flex-wrap: nowrap;
+  text-wrap: pretty;
+  width: fit-content;
+  max-width: min(var(--spacing-ui-studio-notice-most), calc(100% - 2 * var(--spacing-ui-studio-edge)));
+  padding: var(--spacing-sm) var(--spacing-sm) var(--spacing-sm) var(--spacing-md);
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--color-ui-studio-surface);
+  color: var(--color-ui-studio-ink);
+  box-shadow: var(--shadow-ui-studio-float);
+  font-family: var(--font-ui-studio-text);
+  font-size: var(--text-ui-studio-text);
+}
+
+/* The dot before the words says how bad: red for what is not saved, amber for a board changed elsewhere. */
+.st-app ~ .hicanvas-new-editor-alerts :is(.hicanvas-save-feedback, .hicanvas-conflict-notice)::before {
+  content: "";
+  flex: none;
+  width: var(--spacing-sm);
+  height: var(--spacing-sm);
+  border-radius: var(--radius-full);
+  background: var(--color-ui-studio-red-ink);
+}
+
+.st-app ~ .hicanvas-new-editor-alerts .hicanvas-conflict-notice::before {
+  background: var(--color-ui-studio-warn);
+}
+
+.st-app ~ .hicanvas-new-editor-alerts :is(.hicanvas-save-feedback, .hicanvas-conflict-notice) button {
+  flex: none;
+  white-space: nowrap;
+  height: var(--spacing-ui-studio-small);
+  padding: var(--spacing-none) var(--spacing-md);
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-ui-studio-sunk);
+  color: var(--color-ui-studio-ink);
+  font: inherit;
+  font-weight: var(--font-weight-ui-studio-name);
+}
+
+.st-app ~ .hicanvas-new-editor-alerts :is(.hicanvas-save-feedback, .hicanvas-conflict-notice) button:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--color-ui-studio-hover);
+}
+
+.st-app ~ .hicanvas-new-editor-alerts :is(.hicanvas-save-feedback, .hicanvas-conflict-notice) button:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-ui-studio-ring);
+}
+
+.st-app ~ .hicanvas-new-editor-alerts .hicanvas-conflict-notice button:disabled {
+  color: var(--color-ui-studio-ink-off);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-app ~ .hicanvas-new-editor-toasts .hicanvas-toast { animation: none; }
+}
+
+.hicanvas-new-editor:has(.st-root[data-calm]) .hicanvas-toast {
+  animation: none;
+}

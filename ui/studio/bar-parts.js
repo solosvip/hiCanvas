@@ -1,9 +1,10 @@
 import { createElement as h } from 'react'
-import { AppWindow, Check, Ellipsis, Highlighter, ImagePlus, TriangleAlert } from 'lucide-react'
+import { useValue } from '@tldraw/state-react'
+import { AppWindow, Check, Ellipsis, Highlighter, ImagePlus, Link, TriangleAlert } from 'lucide-react'
 import { annotationKinds, useAnnotationSend } from '../annotation-send.js'
 import { Menu } from '../kit/index.js'
 import { useUiText } from '../language.js'
-import { Row } from './menu-parts.js'
+import { Row, Rows } from './menu-parts.js'
 import { Button, caret } from './parts.js'
 
 // What the bars over what is chosen have in common (#948).
@@ -23,6 +24,16 @@ export const More = ({ label, onCloseAutoFocus, opener, children }) => h(Menu, {
   ...followed, align: 'end', onCloseAutoFocus,
   trigger: h(Button, { ref: opener, icon: Ellipsis, label, 'data-testid': 'bar.more' }),
 }, children)
+
+// The link of the chosen, where it may carry one: a row that opens the link window once its menu has closed, when
+// the keys are back where the editing layer takes it (`after`, from useAfterClose).
+export function LinkRow({ interaction, id, after }) {
+  const label = useUiText().actions.link
+  const has = useValue('studio bar link', () => interaction.getLinks().target === id, [interaction, id])
+  return has && h(Rows, null, h(Row, {
+    icon: Link, label, 'data-testid': 'bar.link', onPick: () => after.later(() => interaction.link({ type: 'open' })),
+  }))
+}
 
 const sendIcons = Object.freeze({ edit: Highlighter, html: AppWindow, 'page-edit': Highlighter, 'page-image': ImagePlus, 'slides-edit': Highlighter })
 

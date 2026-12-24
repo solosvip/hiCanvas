@@ -8,7 +8,7 @@ import { useCropZoom } from '../crop-zoom.js'
 import { Menu } from '../kit/index.js'
 import { useUiText } from '../language.js'
 import { annotationsOf, cropAspects } from '../media-parts.js'
-import { BarMenu, line, More, SendRow } from './bar-parts.js'
+import { BarMenu, line, LinkRow, More, SendRow } from './bar-parts.js'
 import { useStudioText } from './language.js'
 import { Row, Rows } from './menu-parts.js'
 import { Button, caret, keyText } from './parts.js'
@@ -27,9 +27,8 @@ export function Picture({ interaction, chosen, media, run, onError }) {
   }
   return h(Fragment, null,
     h(Button, {
-      icon: Crop, label: text.crop, tip: false, 'data-testid': 'tool.image-crop',
-      onClick: () => run(() => interaction.cropImage({ type: 'start', id: chosen.id })),
-    }, text.crop),
+      icon: Crop, label: text.crop, 'data-testid': 'tool.image-crop', onClick: () => run(() => interaction.cropImage({ type: 'start', id: chosen.id })),
+    }),
     line('more'),
     h(More, { label: text.more, opener, onCloseAutoFocus: after.onCloseAutoFocus },
       h(Rows, null,
@@ -39,6 +38,7 @@ export function Picture({ interaction, chosen, media, run, onError }) {
           onPick: () => after.later(() => interaction.imageAlt({ type: 'start', id: chosen.id })),
         }),
         annotationsOf('image').map(kind => h(SendRow, { key: kind, kind, id: chosen.id, send: media.annotate }))),
+      h(LinkRow, { interaction, id: chosen.id, after }),
       h(Rows, null, turns.map(([id, icon, name]) => h(Row, {
         key: id, icon, label: text[name], keys: key(id), disabled: !can.includes(id), 'data-testid': `bar.${id}`,
         onPick: () => run(() => interaction.runAction(id)),

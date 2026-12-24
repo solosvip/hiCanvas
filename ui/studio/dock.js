@@ -153,7 +153,7 @@ function useStanding(dock, onRaised) {
       const edge = Number.parseFloat(view.getComputedStyle(stage).getPropertyValue('--spacing-ui-studio-edge')) || 0
       const { raised, shift } = dockPlace({ width: stage.clientWidth, dock: own.offsetWidth, strip: strip?.offsetWidth ?? 0, edge })
       stage.style.setProperty('--st-dock-shift', `${shift}px`)
-      onRaised(raised)
+      onRaised(raised, shift)
     }
     const watch = new view.ResizeObserver(place)
     for (const element of [own, stage, strip]) if (element) watch.observe(element)

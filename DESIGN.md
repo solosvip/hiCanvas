@@ -443,6 +443,10 @@ colors:
   ui-studio-tip-ink-dark: "#18202c"
   ui-studio-tip-ink-2: "#ffffffa8"
   ui-studio-tip-ink-2-dark: "#18202ca8"
+  ui-studio-tip-hover: "#ffffff24"
+  ui-studio-tip-hover-dark: "#18202c1a"
+  ui-studio-tip-warn: "#f0b24a"
+  ui-studio-tip-warn-dark: "#9a6200"
   ui-studio-sunk: "#f5f6f8"
   ui-studio-sunk-dark: "#272c34"
   ui-studio-veil: "#0f172533"
@@ -1109,6 +1113,7 @@ spacing:
   ui-studio-menu: 208px
   ui-studio-menu-shapes: 172px
   ui-studio-tip-most: 260px
+  ui-studio-notice-most: 520px
   ui-studio-nib-s: 4px
   ui-studio-nib-m: 6px
   ui-studio-nib-l: 9px
@@ -1279,6 +1284,7 @@ layer:
   ui-studio-window: 60
   ui-studio-bar: 12
   ui-studio-making: 4
+  ui-studio-notice: 80
 shadow:
   ui-studio-float: "0 0 0 1px #1a263814, 0 2px 6px #1a26380d, 0 14px 36px -8px #1a263829"
   ui-studio-float-dark: "0 0 0 1px #ffffff17, 0 14px 40px -8px #000000b3"
