@@ -229,7 +229,12 @@ struct Stayed: Error {}
   }
 
   // The page's process ended under it: the page loads again rather than stay blank.
-  func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }
+  func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+    #if DEBUG
+    if ControlPort.enabled { ControlPort.reported("The page's process ended; it loads again.") }
+    #endif
+    webView.reload()
+  }
 
   private func settle(_ navigation: WKNavigation?, _ error: (any Error)?) {
     guard let navigation, let continuation = loading.removeValue(forKey: ObjectIdentifier(navigation)) else { return }
