@@ -380,6 +380,25 @@ test('一台机器的准备分两批，每批里同时做：先是从别处取�
   }
 })
 
+test('Swift 改过的那一轮不从头编（#918）：主线从头编并存下产物，别处拿回来、按内容定源码时间后只编改过的', () => {
+  const swift = job('swift-shell'), stamp = 'node tools/shell-source-times.mjs'
+  // Stamped before anything is built, after a merge too: what is kept then knows the sources by the same times.
+  assert.ok(swift.indexOf(stamp) > 0 && swift.indexOf(stamp) < swift.indexOf('swift test'), '编之前先定时间')
+  assert.equal(swift.split("- if: github.event_name != 'push'\n        uses: actions/cache/restore@v6\n").length, 3, '主线从头编')
+  const save = /- if: github\.event_name != 'pull_request'\n\s+uses: actions\/cache\/save@v6\n\s+with: \*swift-(?:debug|release)\n/g
+  assert.equal([...swift.matchAll(save)].length, 2)
+  assert.ok(swift.search(save) > swift.lastIndexOf('swift build'), '编完才存')
+  // A cache is found by its paths as much as by its key: what the shell's machines ask for has to be what the tests keep.
+  const kept = /path: desktop\/mac\/\.build\n\s+key: swift-debug-[^\n]+\n\s+restore-keys: swift-debug-\$\{\{ steps\.image\.outputs\.image \}\}-\n/
+  assert.match(swift, kept)
+  for (const name of ['native', 'try']) {
+    const steps = job(name)
+    assert.match(steps, kept, name)
+    assert.match(steps, /- if: steps\.built\.outcome == 'success' && steps\.built\.outputs\.cache-hit != 'true'\n\s+id: image\n/, '只在没有现成程序时')
+    assert.ok(steps.indexOf(stamp) > 0 && steps.indexOf(stamp) < steps.lastIndexOf('run-native-checks.mjs --only'), name)
+  }
+})
+
 test('调大屏幕的小工具只在 GitHub 的机器上动手：先查在不在那里，再碰显示设置（#733）', () => {
   const source = readFileSync(new URL('./cloud-screen.swift', import.meta.url), 'utf8')
   const asks = source.indexOf(`environment["GITHUB_ACTIONS"] == "true" else {\n    stop(`)
