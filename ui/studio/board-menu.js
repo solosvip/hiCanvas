@@ -5,7 +5,7 @@ import {
   ImageDown, ImageUp, Layers, Link, Lock, LockOpen, Scissors, Shrink, SquareDashedMousePointer, SquareX, Trash2, Ungroup, UnfoldHorizontal,
 } from 'lucide-react'
 import { canvasShortcutFor } from '../../engine/index.js'
-import { ContextMenu, MenuCheckItem } from '../kit/index.js'
+import { ContextMenu } from '../kit/index.js'
 import { useUiText } from '../language.js'
 import { arrangeGroups, contextMenuState, reorderRows } from '../context-menu-state.js'
 import { turnInto } from '../chosen-rows.js'
@@ -38,11 +38,11 @@ export function boardRows(names) {
 const picture = toolbarItems.find(item => item.id === 'asset').button
 
 // The menu the board opens on a right press or ⌘⇧Enter (#949), in place of the default one (context-menu.js): what
-// it offers is the same, and a row chosen runs once the menu has shut and the board has the keys again.
-export function BoardMenu({ interaction, navigate, media, onError }) {
+// it offers is the same, and a row chosen runs once the menu has shut and the board has the keys again. 导出… opens
+// its window (`onOpen`), on what is chosen if something is.
+export function BoardMenu({ interaction, navigate, media, onOpen, onError }) {
   const all = useUiText(), studio = useStudioText(), text = studio.boardMenu, words = all.actions, panel = all.quickActions.panel
   const shown = JSON.parse(useValue('studio board menu', () => JSON.stringify(contextMenuState(interaction)), [interaction]))
-  const background = useValue('studio menu background', () => interaction.getOutputBackground(), [interaction])
   const after = useAfterContextMenu(interaction, onError)
   const has = new Set(shown?.names)
   const keys = key => key && keyText(canvasShortcutFor(key))
@@ -79,13 +79,8 @@ export function BoardMenu({ interaction, navigate, media, onError }) {
     unlock: () => action('toggle-lock', LockOpen, text.unlock),
     'copy-as-png': () => action('copy-as-png', Image, text.copyImage),
     'copy-as-svg': () => action('copy-as-svg', FileCode, text.copySvg),
-    export: () => sub('export-as', ImageDown, all.mainMenu.exportAs,
-      h(Rows, null, ['svg', 'png'].map(format => row(`export-as-${format}`, undefined, format.toUpperCase(), `action-export-as-${format}`,
-        () => interaction.runAction(`export-as-${format}`)))),
-      h(Rows, null, h(MenuCheckItem, {
-        label: all.mainMenu.transparent, checked: background === false, disabled: background == null, onSelect: event => event.preventDefault(),
-        onCheckedChange: on => { try { interaction.setOutputBackground(!on) } catch (error) { onError(error) } },
-      }))),
+    export: () => row('export', ImageDown, `${studio.export.title}…`, null, () => onOpen({ name: 'export', what: has.has('chosen') ? 'chosen' : 'all' }),
+      { keys: keyText({ keys: ['e'], mod: true, shift: true }) }),
     download: () => row('download-original', ArrowDownToLine, all.imageToolbar.download, null, async () => {
       for (const file of shown.files) await media.download(file)
     }),

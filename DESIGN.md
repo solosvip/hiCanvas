@@ -1106,7 +1106,7 @@ spacing:
   ui-studio-menu: 208px
   ui-studio-menu-shapes: 172px
   ui-studio-tip-most: 260px
-  ui-studio-notice-most: 460px
+  ui-studio-notice-most: 520px
   ui-studio-nib-s: 4px
   ui-studio-nib-m: 6px
   ui-studio-nib-l: 9px

@@ -1,0 +1,13 @@
+/* The window a picture of the board is made in (#949, export-window.js): a line for each choice, its word beside it. */
+.st-export {
+  display: grid;
+  gap: var(--spacing-ui-studio-gap-row);
+}
+
+.st-export > div {
+  display: grid;
+  grid-template-columns: var(--spacing-ui-studio-label) minmax(var(--spacing-none), 1fr);
+  align-items: center;
+  justify-items: start;
+  min-height: var(--spacing-ui-studio-button);
+}
