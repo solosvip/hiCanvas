@@ -121,6 +121,28 @@ try {
       await other.screenshot({ path: join(output, `whole-${theme}-${width}-prototype.png`) })
     }
     await sheet(`compare-${theme}`, pairs)
+
+    // What comes up over the dock and the strip.
+    await other.setViewportSize({ width: 1440, height: 800 })
+    await it.page.resize(1440, 800)
+    const popups = [], away = async page => { await page.mouse.move(700, 300); await wait(400) }
+    const look = async (label, selector, act, undo) => {
+      for (const page of [it.playwright, other]) { await away(page); await act(page) }
+      await wait(900)
+      const a = await shot(it.playwright, selector), b = await shot(other, selector)
+      ;(report.popups ??= {})[`${theme}-${label}`] = differ(a, b)
+      popups.push([`${theme} ${label}`, a, b])
+      for (const page of [it.playwright, other]) await undo(page)
+    }
+    const key = name => page => page.keyboard.press(name), group = n => page => page.locator('.st-dock .st-group > button').nth(n).hover()
+    await look('pen-draw', '.st-pen', key('d'), key('v'))
+    await look('pen-rectangle', '.st-pen', key('r'), key('v'))
+    await look('pen-text', '.st-pen', key('t'), key('v'))
+    await look('flyout-hand', '.st-flyout', group(0), away)
+    await look('flyout-shape', '.st-flyout', group(1), away)
+    await look('flyout-pen', '.st-flyout', group(2), away)
+    await look('zoom-menu', '.ui-menu', page => page.click('.st-zoom'), key('Escape'))
+    await sheet(`popups-${theme}`, popups)
     await opened.close()
   }
   await it.close()
@@ -173,6 +195,7 @@ try {
   await server.close()
   await proto.close()
 }
-console.log(JSON.stringify({ frames: report.frames, pixels: Object.fromEntries(Object.entries(report).filter(([key]) => key !== 'frames')
+console.log(JSON.stringify({ frames: report.frames, popups: report.popups, pixels: Object.fromEntries(Object.entries(report)
+  .filter(([key]) => key !== 'frames' && key !== 'popups')
   .map(([key, at]) => [key, { dock: at.dockPixels, strip: at.stripPixels, sizes: [at.product.dock.box, at.prototype.dock.box, at.product.strip.box,
     at.prototype.strip.box] }])) }))
