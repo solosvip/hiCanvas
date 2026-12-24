@@ -75,6 +75,14 @@ export const appText = Object.freeze({
   // A slide set exported as HTML (src/slides-export-html.js), in the language at the moment of the
   // export: the pages' language mark, the folder of a set with no name, and Play.html's buttons.
   slidesExport: Object.freeze({ lang: 'zh-CN', untitled: 'AI 幻灯片', pages: '翻页控制', previous: '上一页', next: '下一页' }),
+  // 导出's short notices when its button is gone (export-jobs.js, #907), of what was exported.
+  exports: Object.freeze({
+    web: '网页', film: '影片', slides: '幻灯片', done: kind => `${kind}导出完成`, failed: kind => `${kind}导出失败`,
+    online: (name, addresses) => `${name}；${addresses.length} 项在线资源需要联网：${addresses.join('，')}`,
+    unexplained: '请再试一次。',
+    // Asked before the board is left or the window closed while one is under way (save-guard.js).
+    leaving: Object.freeze({ message: '正在导出，现在离开会中断。仍要离开？', leave: '离开', stay: '取消' }),
+  }),
   // The notices of the board's requests to the Agent (request-feedback.js).
   requests: Object.freeze({
     failed: '画板任务未完成', done: '画板任务已完成', waiting: '等待 Agent 连接', working: 'Agent 正在制作', sent: '画板请求已发送',

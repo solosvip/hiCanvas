@@ -95,3 +95,15 @@ public enum PageBridge {
       """
   }
 }
+
+/// What the page asks before it is left (save-guard.js, #907), in its own words and its two buttons';
+/// none when it saved and has nothing to ask, or answered anything else.
+public struct LeaveQuestion: Equatable, Sendable {
+  public let message: String, leave: String, stay: String
+
+  public init?(_ answer: Any?) {
+    guard let said = answer as? [String: Any], let message = said["message"] as? String,
+      let leave = said["leave"] as? String, let stay = said["stay"] as? String else { return nil }
+    (self.message, self.leave, self.stay) = (message, leave, stay)
+  }
+}

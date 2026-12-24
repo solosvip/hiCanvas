@@ -48,7 +48,7 @@ const text = dataUrl => Buffer.from(dataUrl.split(',')[1], 'base64').toString()
 
 test('导出为图片：按页序（左到右）一页一张 PNG，存进以幻灯片名字命名、不重名的文件夹', async () => {
   const f = setup()
-  assert.deepEqual(await f.exportSlides('shape:deck', 'image'), {})
+  assert.deepEqual(await f.exportSlides('shape:deck', 'image'), { directoryName: '发布会-2' }, '服务放进的文件夹')
   const [render, capture] = f.calls.filter(([call]) => call !== 'save')
   assert.deepEqual(render.slice(0, 2), ['render', 'board'])
   const { signal, ...options } = render[2]
@@ -65,7 +65,7 @@ test('导出为图片：按页序（左到右）一页一张 PNG，存进以幻�
 
 test('导出为 HTML：网页照存着的原样、图片做成单独一页一页一页交给本机服务打包、存 pages/page-NN.html，最后存 Play.html，说出要联网的资源（#874）', async () => {
   const f = setup({ online: ['https://fonts.example/a.css'] })
-  assert.deepEqual(await f.exportSlides('shape:deck', 'html'), { online: ['https://fonts.example/a.css'] })
+  assert.deepEqual(await f.exportSlides('shape:deck', 'html'), { directoryName: '发布会-2', online: ['https://fonts.example/a.css'] })
   assert.deepEqual(f.calls, [
     ['fetch', '/c/b1/assets/photo.png'],
     ['prepare', { html: cowartImageSlideHtml('data:image/png;base64,cG5n', '发布会 · 1'), sourceUrl: undefined }], ['save', 'page-01.html'],
@@ -78,7 +78,7 @@ test('导出为 HTML：网页照存着的原样、图片做成单独一页一页
     [cowartSlidesPlayerHtml('发布会-2', ['pages/page-01.html', 'pages/page-02.html'], 'function hiCanvasOfflineSlides(){}'),
       { fileName: 'Play.html', mimeType: 'text/html', directoryName: '发布会-2', overwrite: true }],
   ])
-  assert.deepEqual(await setup().exportSlides('shape:deck', 'html'), { online: [] }, '没有要联网的')
+  assert.deepEqual(await setup().exportSlides('shape:deck', 'html'), { directoryName: '发布会-2', online: [] }, '没有要联网的')
 })
 
 const manyPages = (count, prefix = 'shape:more') => Array.from({ length: count }, (_, i) =>

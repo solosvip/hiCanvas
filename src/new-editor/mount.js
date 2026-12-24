@@ -16,6 +16,7 @@ import { createMediaIntake } from './media-intake.js'
 import { saveOriginal } from './save-original.js'
 import { createPageExport } from './page-export.js'
 import { createSlidesExport } from './slides-export.js'
+import { createExportJobs } from './export-jobs.js'
 import { guardSaves, noticeShows } from './save-guard.js'
 import { offerConflictBackup } from './conflict-backup.js'
 import { createToasts } from './toasts.js'
@@ -166,6 +167,15 @@ export async function mountNewEditor(host, {
     // The panel under an AI image frame: the image models and its prompt sent (#447); the settings' changes
     // to the models have its list read again (#446).
     const generation = createImageGeneration({ session, channel, pageId })
+    // The short notices at the bottom right (#399): what became of the board's requests to the Agent,
+    // of 按标注修改 and of an export whose button is gone (#907).
+    const shortNotices = createToasts(toasts, { language })
+    disposers.push(() => shortNotices.dispose())
+    // 导出 on the toolbar over a page, film or slide set, carried on whether or not its button shows (#907).
+    const exporting = createExportJobs({
+      session, toasts: shortNotices, page: createPageExport({ session, document, host: canvas }),
+      slides: createSlidesExport({ session, channel, document, host: canvas, theme: () => interaction.state.get().theme, language }),
+    })
     const menuExtras = h(MenuExtras, {
       language,
       onModelsChanged: () => generation.models.refresh(),
@@ -182,8 +192,7 @@ export async function mountNewEditor(host, {
       // a slide set's 导出 (#443), and the pages of its show drawn as the board draws them (#447).
       media: {
         replace: id => media?.chooseReplacement(id), download: file => saveOriginal(document, file),
-        annotate: (kind, id) => annotations[kind](id), exportPage: createPageExport({ session, document, host: canvas }),
-        exportSlides: createSlidesExport({ session, channel, document, host: canvas, theme: () => interaction.state.get().theme, language }),
+        annotate: (kind, id) => annotations[kind](id), exports: exporting,
         editPage: id => pageEdit.begin(id), finishPageEdit: id => pageEdit.finish(id),
         slidePage: (place, options) => {
           const page = mountSlidePage(place, { ...options, store: session.store, loadGeneratedFrame, language: interaction.state.get().language })
@@ -195,6 +204,7 @@ export async function mountNewEditor(host, {
       generation,
     })
     disposers.push(() => ui.unmount())
+    disposers.push(() => exporting.stop())
     media = createMediaIntake({ area: dropArea, canvas, session, interaction, metadata, onError: report })
     disposers.push(() => media.dispose())
     disposers.push(clipboard.attach(interaction, { onFiles: media.paste }))
@@ -208,13 +218,12 @@ export async function mountNewEditor(host, {
     let sideState = null
     saveGuard = guardSaves({
       host, notices, session, onRetry: () => { sideState?.saveNow(); pageEdit.retry() }, alsoUnsaved: pageEdit.unsaved, language,
+      exporting: () => exporting.running() > 0, breakOff: exporting.breakOff,
     })
     disposers.push(() => saveGuard.dispose())
     // Work the service will not take: back it up, then load the latest board (#398).
     disposers.push(offerConflictBackup({ notices, session, forgetHistory: () => channel.forgetHistory(actor), language }))
     // What became of the board's requests to the Agent (#399).
-    const shortNotices = createToasts(toasts, { language })
-    disposers.push(() => shortNotices.dispose())
     disposers.push(followRequests({ read: channel.agentRequests, toasts: shortNotices }))
     // The picture and its annotations sent to the image model or the Agent (#443).
     annotations = createAnnotationSend({ session, interaction, channel, pageId, document, host: canvas, toasts: shortNotices })

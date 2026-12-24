@@ -98,7 +98,7 @@ const listed = [
   ...shares('clipboard', 3), ...shares('control-clipboard', 3), ['record-conflicts'], ...shares('resource-conflicts', 3), ...readings,
   // One for each of the shell's machines, their parts about as long together (NATIVE-CASE shell in the logs): the app is
   // opened once for all of a machine's, which takes some seven seconds with the board's server (#884).
-  ['shell', 'shell', ['window', 'unsaved']], ['shell-keys', 'shell', ['panels', 'keys', 'sharp']],
+  ['shell', 'shell', ['window', 'exporting', 'unsaved']], ['shell-keys', 'shell', ['panels', 'keys', 'sharp']],
   ['shell-video', 'shell', ['frames', 'paused', 'playing']], ['shell-saving', 'shell', ['paste', 'late', 'saving']],
   ...shares('renderer-smoke', 14), ...english,
 ]
