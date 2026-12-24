@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { pngPixels } from '../png-pixels.mjs'
 import { pageInside } from '../webkit-page.mjs'
 
 // How sharp-pages-check.mjs compares: the same page opened twice, content-channel/sharp.js at work in one of the two, and what is
@@ -110,6 +111,53 @@ export async function compareKind(context, name, kind) {
   if (after.sheets) wrong.push('留下了自己的样式表')
   const left = kind.refused ? first || last : !first || !last
   if (left) wrong.push(`${kind.refused ? '该不换的换了' : '没换'}：${first}、${last} 个`)
+  await Promise.all(pair.map(tab => tab.close()))
+  return [...wrong, ...errors]
+}
+
+// The first dot at which two pictures of a page differ, and how many of their numbers do.
+function unlike(one, other) {
+  if (one.data.equals(other.data)) return null
+  let count = 0, first = -1
+  for (let i = 0; i < one.data.length; i++) if (one.data[i] !== other.data[i]) { count++; first = first < 0 ? i >> 2 : first }
+  return `${count} 个数不一样，第一处在 (${first % one.width}, ${Math.floor(first / one.width)})`
+}
+const scrolledTo = () => [window.scrollX, window.scrollY].join()
+const pins = () => document.querySelectorAll('[data-hicanvas-pin]').length
+
+// A page with something that stays while it scrolls (sharp-pages-staying.js), twice, one of the two drawn without layers:
+// both are to be seen the same dot for dot, at first, after each step and when it is given back; then it is to be what it
+// was to the letter. Returns what is wrong.
+export async function compareStaying(context, name, { before, steps = [], pinned }) {
+  const errors = [], wrong = [], pair = await Promise.all([context.newPage(), context.newPage()]), [plain, changed] = pair
+  listen(changed, errors)
+  for (const tab of pair) {
+    await tab.goto(addressOf(name))
+    if (before) await tab.evaluate(before)
+  }
+  const compare = async when => {
+    const [one, other] = await Promise.all(pair.map(async tab => pngPixels(await tab.screenshot())))
+    const found = unlike(one, other), places = await Promise.all(pair.map(tab => tab.evaluate(scrolledTo)))
+    if (found) wrong.push(`${when}：${found}`)
+    if (places[0] !== places[1]) wrong.push(`${when}：滚到的地方不一样 ${places}`)
+  }
+  await changed.evaluate(makeSharp)
+  await changed.evaluate(() => { window.sharp.start() })
+  for (const [i, step] of [null, ...steps].entries()) {
+    if (step) {
+      for (const tab of pair) await tab.evaluate(step)
+      // It is looked over anew within half a second.
+      await changed.waitForTimeout(900)
+    }
+    const count = await changed.evaluate(pins)
+    if (count !== pinned[i]) wrong.push(`第 ${i} 步该换 ${pinned[i]} 个，换了 ${count} 个`)
+    await compare(`第 ${i} 步换着`)
+  }
+  await changed.evaluate(() => { window.sharp.stop() })
+  await compare('放回后')
+  const [one, other] = await Promise.all(pair.map(tab => tab.evaluate(written)))
+  if (other.html !== one.html) wrong.push('放回后网页的文字不一样')
+  if (other.sheets) wrong.push('留下了自己的样式表')
   await Promise.all(pair.map(tab => tab.close()))
   return [...wrong, ...errors]
 }
