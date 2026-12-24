@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { getShapeTextLayout, createConnectionContext } from '../../renderer/geometry.js'
-import { urlWrapSmoke } from './url-wrap-smoke.mjs'
+import { urlWrapParts, urlWrapSmoke } from './url-wrap-smoke.mjs'
 import { untilDrawn } from './wait-ready.mjs'
 
 // Native input only. DOM geometry/selection and the synthetic preview's
@@ -286,9 +286,11 @@ export async function textEditingSmoke(target, output, stage) {
       await load('text-formatted')
       probes.lifecycle = await evaluate("import('/tools/renderer-preview/text-lifecycle-probe.js').then(m=>m.textLifecycleProbe())")
     }
-    if (stage('网址折行')) {
+    probes.urlWrap = {}
+    for (const [part, name] of Object.entries(urlWrapParts)) {
+      if (!stage(`网址折行：${name}`)) continue
       await load()
-      probes.urlWrap = await urlWrapSmoke(target, output)
+      probes.urlWrap[part] = await urlWrapSmoke(target, output, part)
     }
     await writeFile(join(output, 'text-editing.json'), JSON.stringify({ samples, ...probes, nativeInput: true, systemIme: false }, null, 2))
     return { cases: samples.map(sample => sample.label), lifecycle: probes.lifecycle, nativeInput: true, systemIme: false }

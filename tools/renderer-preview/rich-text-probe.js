@@ -8,7 +8,7 @@ import { hasRightToLeft } from '../../renderer/text-bidi.js'
 import { textEngine } from '../../renderer/text-measure.js'
 import { canvasTextExtensions } from '../../renderer/text-schema.js'
 import { createTextEditingView } from '../../renderer/text-editing-view.js'
-import { richAligns, richCases, richFonts, richSamples, richTextCorpus, richWrapSamples } from './rich-text-corpus.js'
+import { richAligns, richCases, richParts, richSamples, richTextCorpus, richWrapSamples } from './rich-text-corpus.js'
 import { comparable } from './on-linux.js'
 
 const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
@@ -118,11 +118,11 @@ function edited(shape, store, host, refuses) {
   return result
 }
 
-// Node and browser layout bit for bit, then for every sample: line breaks, letter
-// positions and highlights on the board, in the editing view and in SVG exports.
-export async function runRichTextProbe(expectedCorpus) {
-  const corpus = richTextCorpus({ textLayout, getShapeTextLayout })
-  check(JSON.stringify(corpus) === JSON.stringify(expectedCorpus), '浏览器与Node的带格式文字排版未逐位相同')
+// Node and browser layout bit for bit, asked with the first part; then for every sample of `part` (richParts): line
+// breaks, letter positions and highlights on the board, in the editing view and in SVG exports.
+export async function runRichTextProbe(expectedCorpus, part) {
+  const corpus = expectedCorpus && richTextCorpus({ textLayout, getShapeTextLayout })
+  check(!corpus || JSON.stringify(corpus) === JSON.stringify(expectedCorpus), '浏览器与Node的带格式文字排版未逐位相同')
   const counts = { cases: 0, lines: 0, letters: 0, marks: 0 }, failures = []
   const worst = { board: 0, svg: 0, vertical: 0, height: 0, mark: 0, snappedMark: 0, ends: 0 }
   const limits = letterLimits()
@@ -175,7 +175,7 @@ export async function runRichTextProbe(expectedCorpus) {
   // One exported picture may not exceed 16 megapixels.
   const cell = { w: 690, h: 630, columns: 6 }, page = 36
   try {
-    for (const font of richFonts) for (const type of ['draw', 'sans'].includes(font) ? ['text', 'geo', 'note', 'arrow'] : ['text']) {
+    for (const [font, type] of richParts[part]) {
       const all = richCases().filter(item => item.font === font).map((item, i) => ({ ...item, align: type === 'arrow' ? 'middle' : richAligns[i % 3] }))
         .filter(item => comparable(JSON.stringify(item.richText)))
       for (let from = 0; from < all.length; from += page) {
@@ -197,7 +197,7 @@ export async function runRichTextProbe(expectedCorpus) {
     }
   } finally { host.remove(); scratch.remove() }
   check(!failures.length, `带格式文字与浏览器排版有 ${failures.length} 处不同：${failures.slice(0, 8).join('；')}`)
-  return { bitExact: true, corpus: corpus.length, ...counts, worst }
+  return { ...corpus && { bitExact: true, corpus: corpus.length }, ...counts, worst }
 }
 
 // One screen of samples. The same screen is captured from the board, the real

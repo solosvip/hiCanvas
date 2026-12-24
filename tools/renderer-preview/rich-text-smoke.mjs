@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { prepareNodeTextLayout } from '../../server/text-layout.mjs'
 import { getShapeTextLayout, textLayout } from '../../renderer/geometry.js'
-import { richTextCorpus } from './rich-text-corpus.js'
+import { richParts, richTextCorpus } from './rich-text-corpus.js'
 import { untilDrawn } from './wait-ready.mjs'
 
 // Letters between two formats may rest on another 1/4 px and shadows of notes differ slightly;
@@ -33,12 +33,17 @@ export async function richTextSmoke(target, output, stage) {
   // follow it there (#709): the sheets are compared on one.
   const metrics = deviceScaleFactor => contents.debugger.sendCommand('Emulation.setDeviceMetricsOverride',
     { width: 1280, height: 800, deviceScaleFactor, mobile: false })
-  const result = { sheets: [] }
-  if (stage('排版和编辑框')) {
+  const result = { sheets: [], layouts: [] }
+  for (const [part, kinds] of richParts.entries()) {
+    if (!stage(`排版和编辑框 ${kinds.map(kind => kind.join(' ')).join('、')}`)) continue
     await open()
-    prepareNodeTextLayout()
-    const expected = JSON.stringify(richTextCorpus({ textLayout, getShapeTextLayout }))
-    Object.assign(result, await call(`module.runRichTextProbe(${expected})`))
+    let expected = 'null'
+    // The whole corpus as Node lays it out, against the browser's: once is enough.
+    if (part === 0) {
+      prepareNodeTextLayout()
+      expected = JSON.stringify(richTextCorpus({ textLayout, getShapeTextLayout }))
+    }
+    result.layouts.push(await call(`module.runRichTextProbe(${expected}, ${part})`))
   }
   const apart = []
   contents.debugger.attach('1.3')
