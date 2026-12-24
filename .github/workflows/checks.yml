@@ -31,6 +31,10 @@ on:
         description: mac 上拍哪几套
         type: string
         default: "webkit-light-1440 webkit-dark-1440 chromium-light-1920 webkit-light-1280"
+      plan_page:
+        description: mac 走完后打开改造方案页拍下来（页压缩后的 base64，页本身不进 git）
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -133,4 +137,8 @@ jobs:
         env:
           WALKS: ${{ inputs.walks }}
           PICTURES: ${{ inputs.pictures }}
+      - if: always() && inputs.plan_page != ''
+        run: node tools/studio-preview/walk/plan-page.mjs
+        env:
+          PLAN_PAGE: ${{ inputs.plan_page }}
       - *keep
