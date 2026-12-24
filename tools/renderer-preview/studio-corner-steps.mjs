@@ -178,6 +178,8 @@ async function boardsPart(it, report) {
   const geo = (name, x) => ({ type: 'create_shape', id: `shape:${name}`, shapeType: 'geo', x, y: 0, props: { w: 100, h: 80 } })
   await it.ask(`/api/conversations/${it.board}`, 'PUT', { title: '第一块' })
   await it.load()
+  // The boards opened from here come without the language the first one's address gave.
+  await it.run(`localStorage.setItem('hicanvas:preferences', JSON.stringify({ version: 13, user: { id: 'studio-boards', locale: 'zh-cn' } }))`)
   const { key, there } = hands(it), { press, go, read, type } = words(it)
   const second = await another(it, '第二块', [geo('p', 0), geo('q', 300)])
   await press('.st-top', '换一块画板')
