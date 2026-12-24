@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
 import { toRichText } from '@tldraw/tlschema'
 import { hands, tool } from './studio-hands.mjs'
+import { reloadWith } from './studio-steps.mjs'
 
 const bar = '[data-testid="studio.bar"]'
 const button = id => `[data-testid="${id}"]`
@@ -52,7 +53,22 @@ function walking(it) {
     assert.ok(Math.abs((a[0] + a[2]) / 2 - (b[0] + b[2]) / 2) <= 3, `${what}：工具条不在正中 ${a} ${b}`)
     assert.ok(a[3] <= b[1] - 4 && a[3] >= b[1] - 30, `${what}：工具条不在上面 ${a} ${b}`)
   }
-  return { ...hand, saved, became, box, row, from, choose, nameless, over }
+  // The arrows go to every button that is the bar's own; a row within it is one stop of Tab.
+  const reach = async () => {
+    const own = await it.run(`[...document.querySelectorAll('${bar} button:not(:disabled)')]
+      .filter(one => one.closest('[role="toolbar"], [role="radiogroup"]').matches('${bar}')).map(one => one.dataset.testid)`)
+    await it.run(`document.querySelector('${bar} button').focus()`)
+    const been = []
+    while (been.length < own.length) {
+      been.push(await it.run('document.activeElement.dataset.testid'))
+      hand.key('Right')
+      await it.settle()
+    }
+    assert.deepEqual(been, own, '方向键走得到条上每个钮')
+    assert.equal(await it.run(`document.querySelectorAll('${bar} [role="radiogroup"] button[tabindex="0"]').length`), 1, '条里那一排 Tab 进得去')
+    await it.run('document.activeElement.blur()')
+  }
+  return { ...hand, saved, became, box, row, from, choose, nameless, over, reach }
 }
 
 async function drawnWith(it, operations) {
@@ -65,12 +81,13 @@ async function drawnWith(it, operations) {
 // A rectangle: every button on the bar and in 更多, the bar following the board, gone while dragged.
 async function shapesPart(it, report) {
   await drawnWith(it, [shape('g', 'geo', 560, 300, { w: 180, h: 120, fill: 'solid' })])
-  const { click, there, key, became, from, choose, nameless, over, box } = walking(it)
+  const { click, there, key, became, from, choose, nameless, over, reach, box, saved } = walking(it)
   const prop = name => one => one.props[name]
   await choose([650, 360], 'g')
   await over('g', '图形')
   assert.equal(await nameless(), 0)
   await it.picture('bar-shape')
+  await reach()
 
   await click(button('bar.colour'))
   await click(button('style.color.red'))
@@ -78,8 +95,8 @@ async function shapesPart(it, report) {
   await it.picture('bar-colours')
   key('Escape')
   await there('.st-colour-pop', 0)
-  for (const [key_, value] of [['fill', 'none'], ['fill', 'solid'], ['size', 's'], ['size', 'l'], ['size', 'xl'], ['size', 'm'], ['dash', 'dashed'],
-    ['dash', 'dotted'], ['dash', 'solid'], ['dash', 'draw']]) {
+  for (const [key_, value] of [['fill', 'none'], ['fill', 'solid'], ['size', 's'], ['size', 'xl'], ['size', 'm'], ['size', 'l'], ['dash', 'dotted'],
+    ['dash', 'solid'], ['dash', 'draw'], ['dash', 'dashed']]) {
     await click(button(`style.${key_}.${value}`))
     await became('g', prop(key_), value, `${key_} ${value} 存下`)
   }
@@ -118,7 +135,14 @@ async function shapesPart(it, report) {
   await there(bar)
   await it.settle()
   await over('g', '拖过')
-  report.kept = (await walking(it).saved('g')).props
+
+  // Reloaded, what was set is still there and the bar says so.
+  await reloadWith(it, 4)
+  const [a, b, c, d] = await box(onBoard('g'))
+  await choose([Math.round((a + c) / 2), Math.round((b + d) / 2)], 'g')
+  await there(`${button('style.size.l')}[aria-checked="true"]`)
+  await there(`${button('style.dash.dashed')}[aria-pressed="true"]`)
+  report.kept = (await saved('g')).props
 }
 
 // Words and lines: each kind's own buttons, and words in a shape.
@@ -200,6 +224,9 @@ async function picturesPart(it, report, output) {
   const image = await added(() => give(() => click(tool('asset'))), '放进来的图')
   const now = async () => (await shapes()).find(one => one.id === image.id)
   const became = (read, value, what) => it.until(async () => read(await now()), seen => seen === value, what)
+  // Put in, it is not chosen yet: a press on it, in the middle of the view.
+  it.press([600, 400])
+  await it.until(() => it.beside('selection'), value => value?.selectedShapes?.[0]?.id === image.id, '选中放进来的图')
   await there(bar)
   await it.settle()
   assert.equal(await nameless(), 0)
