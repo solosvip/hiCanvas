@@ -65,32 +65,36 @@ export async function typingPressSmoke(target, output, stage) {
     async () => {
       for (const [name, shape, word, expected] of beside) {
         for (const how of name === '图形' ? ['鼠标', '手指'] : ['鼠标']) {
-          if (!stage(`在字旁边按：${name} ${how}`)) continue
-          await load(shape)
-          await camera(0, 0, 1)
-          const row = await letters(word)
-          const [a, z] = [row[0], row.at(-1)]
-          const y = (a[1] + a[3]) / 2
-          const x = { first: a[0], last: z[2], middle: (a[0] + z[2]) / 2 }
-          for (const [i, [side, dx, dy]] of spots.entries()) {
-            await click([x.middle, y])
-            if (!await edits()) await click([x.middle, y])
-            await move([x[side] + dx, y + dy])
-            if (how === '手指') {
-              await send('Emulation.setTouchEmulationEnabled', { enabled: true })
-              await tap([x[side] + dx, y + dy])
-              await send('Emulation.setTouchEmulationEnabled', { enabled: false })
-            } else {
-              await click([x[side] + dx, y + dy])
+          // A half of the places each, a stage by itself: all of them took 15 s in one (#918).
+          for (const half of [0, 1]) {
+            if (!stage(`在字旁边按：${name} ${how}，${half ? '后' : '前'}一半`)) continue
+            await load(shape)
+            await camera(0, 0, 1)
+            const row = await letters(word)
+            const [a, z] = [row[0], row.at(-1)]
+            const y = (a[1] + a[3]) / 2
+            const x = { first: a[0], last: z[2], middle: (a[0] + z[2]) / 2 }
+            for (const [i, [side, dx, dy]] of spots.entries()) {
+              if (Number(i >= spots.length / 2) !== half) continue
+              await click([x.middle, y])
+              if (!await edits()) await click([x.middle, y])
+              await move([x[side] + dx, y + dy])
+              if (how === '手指') {
+                await send('Emulation.setTouchEmulationEnabled', { enabled: true })
+                await tap([x[side] + dx, y + dy])
+                await send('Emulation.setTouchEmulationEnabled', { enabled: false })
+              } else {
+                await click([x[side] + dx, y + dy])
+              }
+              equal(
+                [await edits(), await caret()],
+                expected[i] === null ? [null, null] : ['a', expected[i]],
+                `${name} ${how} ${side} ${dx},${dy}`,
+              )
+              if (i === 1 && name === '图形' && how === '鼠标') await shot('typing-press-room')
+              await calm()
+              await click(BLANK)
             }
-            equal(
-              [await edits(), await caret()],
-              expected[i] === null ? [null, null] : ['a', expected[i]],
-              `${name} ${how} ${side} ${dx},${dy}`,
-            )
-            if (i === 1 && name === '图形' && how === '鼠标') await shot('typing-press-room')
-            await calm()
-            await click(BLANK)
           }
         }
       }
