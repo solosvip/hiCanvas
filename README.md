@@ -85,7 +85,7 @@ export PATH="/opt/homebrew/opt/node@24/bin:$PATH"
 
 ## 画板保存在哪里
 
-默认在 `~/Documents/hiCanvas/canvas/`。画板索引在 `conversations/index.json`，各画板的 `state.json` 一起保存画板文档与版本；图片、选择项、视角也归各自画板。保存锁由 Node 24 内置 SQLite 管理，进程异常退出后自动释放，不需安装数据库；画板内容仍保存在 JSON。备份时复制整个 `canvas/` 文件夹。
+默认在 `~/Documents/hiCanvas/canvas/`。画板索引在 `conversations/index.json`，各画板的 `state.json` 一起保存画板文档与版本；图片、选择项、视角也归各自画板。保存锁由 Node 24 内置 SQLite 管理，进程异常退出后自动释放，不需安装数据库；画板内容仍保存在 JSON。备份时复制整个 `canvas/` 文件夹。画板上的图照显示的大小画，做好的小图存在应用自己的浏览器缓存里，不进这个文件夹，不用备份，丢了会照原图重做（#809；怎么清见 `docs/安全清单.md`）。
 
 旧 Cowart 画板在首次打开“我的画板”时读入新的画板格式，原页面及图片文件保持不变；之后以新的画板快照为准，旧文件不会跟着继续更新。回退旧版代码只能读到导入前的旧画板，回退前先备份新画板资料夹。不要同时用旧版和新版编辑同一份资料。
 
@@ -427,7 +427,7 @@ SVG单份输入/输出各2 MiB、单批原始合计8 MiB；树10000节点/64层�
 
 `interaction.imageAlt({ type: 'start' | 'update' | 'finish' | 'cancel', text? })` 持有图片描述草稿；Enter或外点确认，Escape取消，临时内容不写画板。替换继续保留ID、位置、外框、镜像与描述，按新图居中裁剪。隔离预览 `/?gallery=image-import` 提供选择文件、拖入、替换与描述编辑；文件粘贴复用#136公开宿主适配器，系统权限与跨应用互通需正式界面接入后集中体验。
 
-登记专用端口及全量检查时段后运行 `node tools/renderer-preview/image-check.mjs --port 43397`（页面在 Playwright 的 WebKit 里，#622）；入口显式 `watch: false`，只用 `.scratch` 合成资料，报告和截图在 `.scratch/image-check/`。永久逻辑回归并入 `npm run check`。本轮代码仍是新底座与临时宿主，正式应用尚未切换。
+登记专用端口及全量检查时段后运行 `node tools/renderer-preview/image-check.mjs --port 43397`（页面在 Playwright 的 WebKit 里，#622）；入口显式 `watch: false`，只用 `.scratch` 合成资料，报告和截图在 `.scratch/image-check/`。其中 `pictures` 一段守照显示大小画的小图（#809）：第一次打开、再打开、原图换过、存着的坏了，一帧都不空；放大缩小、裁剪、横着存的照片都对。小图清不清楚在 Mac 上量（`video` 检查的 `copies` 一段：同一张图用小图画和用原图画，屏上逐点比）：Linux 的 WebKit 缩图会漏点，量不准。永久逻辑回归并入 `npm run check`。本轮代码仍是新底座与临时宿主，正式应用尚未切换。
 
 ## 上游与许可
 

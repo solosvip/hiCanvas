@@ -13,6 +13,7 @@ import { textEditingStyle } from './text-editing-style.js'
 import { textToolbarStyle } from './text-toolbar-style.js'
 import { filmBarStyle } from './film-bar-style.js'
 import { createEraserPreview } from './eraser-preview.js'
+import { createPictureScale } from './picture-scale.js'
 import { ShapeLinks, createShapeLinkState, shapeLinkHitSize } from './shape-links.js'
 import { checkedTheme } from './palette.js'
 import { ThemeProvider } from './theme.js'
@@ -54,6 +55,8 @@ export function mountCanvasRenderer(element, {
   const textView = createTextEditingView(element, store, textEditing, theme, language)
   scene.loadGeneratedFrame = loadGeneratedFrame
   scene.reduceMotion = atom('renderer image motion', reduceMotion)
+  const pictures = createPictureScale(view, element.ownerDocument.defaultView)
+  scene.pictureScale = pictures.scale
   let active = true, editingDescription = null
   function setFocusedGroup(items) {
     const next = items.find(item => item.kind === 'focused-group') || null, { id, bounds } = scene.focusedGroup.get() || {}
@@ -66,7 +69,7 @@ export function mountCanvasRenderer(element, {
     finally {
       try { flushSync(() => root.unmount()) }
       finally {
-        try { scene.eraserPreview.dispose(); scene.dispose() }
+        try { pictures.dispose(); scene.eraserPreview.dispose(); scene.dispose() }
         finally { host.remove(); delete element.dataset.canvasTheme; element.style.removeProperty('cursor') }
       }
     }
@@ -78,7 +81,7 @@ export function mountCanvasRenderer(element, {
     createElement(CanvasGrid, { camera: view, overlays }),
     createElement(ThemeProvider, { theme: paints }, createElement(CanvasWorld, { scene, camera: view })),
     createElement(CanvasOutlines, { scene, camera: view, overlays, theme: paints }),
-    createElement(CanvasOverlays, { camera: view, overlays, reduceMotion: scene.reduceMotion }),
+    createElement(CanvasOverlays, { camera: view, overlays, reduceMotion: scene.reduceMotion, pictureScale: scene.pictureScale }),
     createElement(ShapeLinks, { camera: view, links: links.state }))))) }
   catch (error) { unmount(); throw error }
   const assertActive = () => { if (!active) throw renderFault('renderer', 'The renderer has been unmounted.') }
