@@ -1,5 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises'
-import { BOARD, createOutlinesProbe } from './outlines-probe.mjs'
+import { BOARD, createOutlinesProbe, here } from './outlines-probe.mjs'
 import { cursorName } from './cursor-name.mjs'
 
 // The frame of a picture being cropped, against pixels of the isolated legacy's overlay
@@ -70,7 +70,7 @@ export async function cropSmoke(target, output, stage) {
         await open(0, 400, 280)
         await probe.camera(300 / z - 300, 200 / z - 200, z)
         const w = 200 * z, h = 160 * z
-        if (300 + w < 1270 && 200 + h < 790) await inks(full(w, h), `缩放 ${z}`)
+        if (300 + w < 1270 && 200 + h < 790) await inks(z === 2 ? here(full(w, h), 2443) : full(w, h), `缩放 ${z}`)
         await row(290, 199, 1, 0, '7:49,131,238,191 8-17:49,130,237,255 18-21:48,131,238,191', `缩放 ${z} 的角`, within)
         await row(290, 208, 1, 0, '9-10:48,131,238,191', `缩放 ${z} 的角尽头`, within)
       }
@@ -231,7 +231,7 @@ export async function cropSmoke(target, output, stage) {
         [1, 'shape:0', 'cropping'],
         '转一次',
       )
-      await inks(full(200, 160), '转完')
+      await inks(here(full(200, 160), 1338.8), '转完')
       await shot('crop-turned-once')
       await press('z', ['meta'])
       await saved()
