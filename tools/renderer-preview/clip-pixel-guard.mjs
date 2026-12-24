@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { compareClipPixels, assertClipPixels, evened, pixelResponds, opaquePixelMayPaint } from './clip-pixel-comparison.mjs'
+import { compareClipPixels, assertClipPixels, evened, pixelResponds, opaquePixelMayPaint, samePixel } from './clip-pixel-comparison.mjs'
 import { classifyClipRegions } from './clip-pixel-regions.mjs'
 import { collectOpaqueEdgeProofs } from './opaque-edge-probe.mjs'
 import { classifyOpaqueEdges } from './opaque-edge-rules.mjs'
@@ -48,8 +48,8 @@ async function checkClipRound(contents, evidence) {
     for (let attempt = 0; attempt < 6; attempt++) {
       await settle()
       const current = await contents.capturePage()
-      const a = previous.getSize(), b = current.getSize()
-      if (a.width === b.width && a.height === b.height && previous.toBitmap().equals(current.toBitmap())) return current
+      // A picture's PNG has the same bytes exactly when its pixels and its size are the same: nothing to read back (#918).
+      if (previous.toPNG().equals(current.toPNG())) return current
       if (attempt === 5) {
         images[`${name}-unstable-previous`] = previous
         images[`${name}-unstable-current`] = current
@@ -108,13 +108,15 @@ async function checkClipRound(contents, evidence) {
       const ids = masks.filter(mask => pixelResponds(mask.states, offset)).map(mask => mask.id)
       // Unchanged owned pixels still matter: a faint AA neighbor must measure
       // its distance to real ink, not just to the changed subset of that ink.
-      if (!ids.length && pixel !== probePixel && pixel !== htmlProbePixel && bitmaps.before.bytes.subarray(offset, offset + 4).equals(bitmaps.clipped.bytes.subarray(offset, offset + 4)) && bitmaps.before.bytes.subarray(offset, offset + 4).equals(bitmaps.repeated.bytes.subarray(offset, offset + 4))) continue
+      if (!ids.length && pixel !== probePixel && pixel !== htmlProbePixel
+        && samePixel(bitmaps.before.bytes, bitmaps.clipped.bytes, offset)
+        && samePixel(bitmaps.before.bytes, bitmaps.repeated.bytes, offset)) continue
       const x = pixel % width, y = Math.floor(pixel / width)
       if (opaquePixelMayPaint(opaqueMasks, offset) || metadata.opaqueBoxes.some(box => intersects(box, x, y, scale))) { protectedInk[pixel] = 1; if (ids.length) rejectedOverlaps.push({ x, y }); continue }
       if (!ids.length) continue
       mask[pixel] = 1
       for (const shape of shapeInk) if (ids.includes(shape.id)) shape.mask[pixel] = 1
-      if (!bitmaps.before.bytes.subarray(offset, offset + 4).equals(bitmaps.clipped.bytes.subarray(offset, offset + 4))) {
+      if (!samePixel(bitmaps.before.bytes, bitmaps.clipped.bytes, offset)) {
         const owner = ids.join(', ')
         owners[owner] = (owners[owner] || 0) + 1
       }
@@ -138,7 +140,10 @@ async function checkClipRound(contents, evidence) {
     const unknown = []
     for (let pixel = 0; pixel < width * height; pixel++) {
       const offset = pixel * 4
-      if (!regions.mask[pixel] && !bitmaps.before.bytes.subarray(offset, offset + 4).equals(bitmaps.clipped.bytes.subarray(offset, offset + 4))) unknown.push({ x: pixel % width, y: Math.floor(pixel / width), cssX: (pixel % width) / scale, cssY: Math.floor(pixel / width) / scale, cssSize: 1 / scale })
+      if (!regions.mask[pixel] && !samePixel(bitmaps.before.bytes, bitmaps.clipped.bytes, offset)) {
+        const x = pixel % width, y = Math.floor(pixel / width)
+        unknown.push({ x, y, cssX: x / scale, cssY: y / scale, cssSize: 1 / scale })
+      }
     }
     // A fixture can permit at most 32 individually proved opaque AA points.
     // Larger unexplained changes fail without attempting to recolor the scene.

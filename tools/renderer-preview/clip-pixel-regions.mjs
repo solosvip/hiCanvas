@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
+import { samePixel } from './clip-pixel-comparison.mjs'
 
 const edgeRadius = 3
-const changed = (a, b, pixel) => !a.subarray(pixel * 4, pixel * 4 + 4).equals(b.subarray(pixel * 4, pixel * 4 + 4))
+const changed = (a, b, pixel) => !samePixel(a, b, pixel * 4)
 const expanded = bounds => ({ x: bounds.x - edgeRadius, y: bounds.y - edgeRadius, width: bounds.width + edgeRadius * 2, height: bounds.height + edgeRadius * 2 })
 const contains = (bounds, x, y) => x >= bounds.x && y >= bounds.y && x <= bounds.x + bounds.width && y <= bounds.y + bounds.height
 
