@@ -181,11 +181,14 @@ const suites = [
   }),
   suite('videosOnly', 'videos', 'gallery=videos&edgeScrolling=0', [
     sample('videos', videoSmoke, context => [context.manifest.videoFiles]),
-    sample('mediaCleanup', mediaCleanupSmoke, context => [context.manifest.videoFiles, 'video']),
-    // Last: these add to the board.
-    sample('bands', bandsSmoke),
-    // Pictures, among the videos for its machine alone: a Mac (#809).
+    // Last: it adds to the board. Pictures, among the videos for its machine alone: a Mac (#809).
     sample('copies', copiesSmoke),
+  ], { prepare: context => prepareVideoProbe(context.window) }),
+  // What needs no Mac of the videos': Linux runs it (video-check.mjs --board, #918).
+  suite('videoBoardOnly', 'video-board', 'gallery=videos&edgeScrolling=0', [
+    sample('mediaCleanup', mediaCleanupSmoke, context => [context.manifest.videoFiles, 'video']),
+    // Last: it adds to the board.
+    sample('bands', bandsSmoke),
   ], { prepare: context => prepareVideoProbe(context.window) }),
   staged('snappingOnly', 'snapping', [['snapping', snappingSmoke]]),
   staged('notesOnly', 'note-editing', [['notes', noteSmoke]]),
