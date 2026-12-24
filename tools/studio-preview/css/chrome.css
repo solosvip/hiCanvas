@@ -348,12 +348,13 @@
 /* What it says and, unseen under it, the longest it can say. */
 .st-zoom-room {
   display: grid;
+  grid-template-areas: 'both';
   justify-items: center;
 }
 
 .st-zoom-room > span {
   display: flex;
-  grid-area: 1 / 1;
+  grid-area: both;
   align-items: center;
   gap: var(--st-gap-words);
 }
