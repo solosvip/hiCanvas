@@ -221,7 +221,7 @@ test('在 Linux 上跑、又要看 Mac 字体的检查：合并后在 Mac 上再
 
 test('CI 跑的就是完整检查的全部：护栏、规则与构建、每一份单元测试、每一台的真机检查', () => {
   assert.equal(scripts.check, 'python3 scripts/check.py --base HEAD && npm test && npm run check:rules --')
-  assert.equal(scripts.test, 'node tools/check.mjs && node tools/run-tests.mjs')
+  assert.equal(scripts.test, 'node tools/cloud-only.mjs && node tools/check.mjs && node tools/run-tests.mjs')
   // The guard kit goes commit by commit from the pull request's base, so it needs the whole history; beside it, each on
   // a core of its own, hiCanvas's rules and the build (#906).
   const both = [/ {6}- parallel:\n {10}- run: python3 scripts\/check\.py --base "\$HICANVAS_CHECK_BASE"\n/,

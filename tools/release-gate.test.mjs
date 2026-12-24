@@ -52,6 +52,11 @@ test('发版闸门：全部通过的记录带上那份代码的指纹——和�
 test('发版闸门：打包先过闸门；会话里手动建 GitHub 发布也先过闸门', () => {
   const scripts = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts
   assert.match(scripts['desktop:pack-swift'], /^node tools\/release-gate\.mjs && /)
+  // The packed app is tried on GitHub's Mac, in the whole round the gate asks for, never on the person's computer (#882).
+  assert.doesNotMatch(scripts['desktop:pack-swift'], /smoke-desktop/)
+  const packed = readFileSync(new URL('../.github/workflows/checks.yml', import.meta.url), 'utf8').match(/\n {2}packed-app:\n[\s\S]*?(?=\n {2}\S)/)[0]
+  assert.match(packed, /\n {4}if: \$\{\{ inputs\.mode == 'full' && !inputs\.try \}\}\n {4}runs-on: macos-26\n/)
+  assert.match(packed, /node tools\/pack-swift\.mjs\n {6}- run: node tools\/smoke-desktop\.mjs build\/swift\/hiCanvas\.app\n/)
   assert.equal(scripts['desktop:pack'], 'npm run desktop:pack-swift')
   const branch = () => 'main'
   assert.match(stopped('gh release create v0.1.0 --notes x', branch, () => '本机还没有在这份代码上全部通过过真机检查'), /^不发版：本机还没有/)
