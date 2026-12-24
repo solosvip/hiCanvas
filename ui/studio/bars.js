@@ -2,27 +2,44 @@ import { createElement as h, useLayoutEffect, useMemo, useRef } from 'react'
 import { react } from '@tldraw/state'
 import { useValue } from '@tldraw/state-react'
 import { press } from '../after-close.js'
-import { chosenBox } from '../context-toolbar-place.js'
+import { chosenBox, screenBox } from '../context-toolbar-place.js'
 import { barKind } from './bar-model.js'
+import { Page, Slides, Video } from './bar-made.js'
 import { Cropping, Describing, Picture } from './bar-picture.js'
 import { barPlace } from './bar-place.js'
 import { Styled } from './bar-styles.js'
+import { Framed, Grouped, Locked, Many, Other } from './bar-things.js'
 import { useStudioText } from './language.js'
 import { useRow } from './parts.js'
 
 // The bar over what is chosen (#948): which one there is by what is chosen, and where it stands.
 
-const inners = Object.freeze({ styled: Styled, image: Picture, crop: Cropping, alt: Describing })
+// Nothing yet for an AI frame with nothing in it.
+const inners = Object.freeze({
+  styled: Styled, image: Picture, crop: Cropping, alt: Describing, video: Video, page: Page, slides: Slides,
+  many: Many, frame: Framed, group: Grouped, locked: Locked, other: Other,
+})
 
-export function Bars({ interaction, media, onError }) {
+// While these, a locked choice stays where it is.
+const still = new Set(['idle', 'pointing', 'panning'])
+
+// The box on the screen that the bar stands on: the chosen's, or a locked choice's.
+function boxOf(interaction) {
+  const state = interaction.state.get(), box = chosenBox(state)
+  if (box) return box
+  const frame = still.has(state.mode) && interaction.getLockedFrame()
+  return frame ? screenBox(frame.bounds, frame.rotation, state.camera) : null
+}
+
+export function Bars({ interaction, media, onPresent, onError }) {
   // What is said of one choosing is worked out once: the board's steps ask at every one of them, and
   // thousands may be chosen.
   const known = useMemo(() => new WeakMap(), [interaction])
   const shown = useValue('studio bar', () => {
     // Gone while what is chosen is dragged, resized or written in, back when it is let go.
-    if (!chosenBox(interaction.state.get())) return null
+    if (!boxOf(interaction)) return null
     const chosen = interaction.getChosen(), toolbar = interaction.getMediaToolbar()
-    const kind = barKind(chosen, toolbar)
+    const kind = barKind(chosen, toolbar, interaction.getGenerationPanel())
     if (!kind) return null
     if (!known.has(chosen)) {
       known.set(chosen, JSON.stringify({ ids: chosen.map(one => one.id), type: chosen[0].type, written: chosen.some(one => one.written) }))
@@ -36,7 +53,7 @@ export function Bars({ interaction, media, onError }) {
   if (!Inner) return null
   const run = act => press(act, onError)
   return h(Bar, { key: `${kind} ${ids.join(' ')}`, interaction, framed: type === 'frame' },
-    h(Inner, { interaction, media, ids, type, written, chosen: toolbar, run, onError }))
+    h(Inner, { interaction, media, ids, type, written, chosen: toolbar, run, onPresent, onError }))
 }
 
 // The look's own distances, as the sheet has them.
@@ -55,8 +72,8 @@ function Bar({ interaction, framed, children }) {
     const foot = edge + distance(styles, 'dock') + edge, name = framed ? distance(styles, 'name-tag') : 0
     let size = null
     const place = () => {
-      const state = interaction.state.get(), box = chosenBox(state)
-      const at = box && size && barPlace(box, size, state.viewport, { edge, gap, top, foot, name })
+      const box = boxOf(interaction)
+      const at = box && size && barPlace(box, size, interaction.state.get().viewport, { edge, gap, top, foot, name })
       element.toggleAttribute('data-away', !at)
       if (!at) return
       element.style.setProperty('--st-bar-x', `${at.x}px`)

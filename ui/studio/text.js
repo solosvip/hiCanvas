@@ -84,5 +84,8 @@ export const studioText = Object.freeze({
     zoom: imageToolbar.zoom, zoomIn: navigation.actions['zoom-in'], zoomOut: navigation.actions['zoom-out'],
     flipX: '左右翻转', flipY: '上下翻转', turn: '转 90°', download: imageToolbar.download,
     alt: imageToolbar.alt,
+    arrange: '对齐', tidy: '整理', group: '编组', ungroup: '解组', merge: '合成一张图', fit: '贴合内容', unframe: '拆掉画框',
+    count: n => `${n} 样`, export: '导出', exportAs: format => `导出为 ${format}`, locked: '已锁定', unlock: '解锁',
+    rewrite: '改文字', present: '演示', replaceVideo: '换一个视频', downloadVideo: '下载视频',
   }),
 })

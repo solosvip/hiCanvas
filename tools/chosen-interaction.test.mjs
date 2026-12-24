@@ -62,3 +62,17 @@ test('画板只是挪动时给的还是同一份；选中的东西变了重新�
     assert.deepEqual(chosen(f).map(one => [one.id, one.written]), [['shape:blank', true]])
   } finally { f.close() }
 })
+
+test('锁住的东西自己没有框：问得到它在画板上占哪里；能改的、没选的问不到', async () => {
+  const f = await creationFixture({ commands: shapes })
+  try {
+    assert.equal(f.interaction.getLockedFrame(), null)
+    press(f, 150, 140)
+    assert.equal(f.interaction.getLockedFrame(), null, '能改的自己有框')
+    await f.interaction.runAction('toggle-lock')
+    press(f, 150, 140, { button: 2 })
+    assert.deepEqual(f.interaction.getLockedFrame(), { bounds: { x: 100, y: 100, w: 100, h: 80 }, rotation: 0 })
+    f.interaction.navigate('zoom-in')
+    assert.equal(f.interaction.getLockedFrame().bounds.w, 100, '量的是画板上的')
+  } finally { f.close() }
+})

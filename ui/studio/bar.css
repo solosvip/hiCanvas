@@ -100,6 +100,32 @@
   box-shadow: var(--shadow-ui-studio-ring);
 }
 
+/* What the bar says of what it holds, and why something could not be done. */
+.st-bar-note,
+.st-bar-alert {
+  padding: var(--spacing-none) var(--spacing-sm);
+  font-size: var(--text-ui-studio-small);
+  color: var(--color-ui-studio-ink-2);
+}
+
+.st-bar-alert {
+  max-width: var(--spacing-ui-studio-alt-field);
+  color: var(--color-ui-studio-red-ink);
+  white-space: normal;
+}
+
+/* The ways to line up several things, three to a line. */
+.st-root .ui-menu.st-align {
+  min-width: var(--spacing-none);
+  padding: var(--spacing-xs);
+}
+
+.st-align-grid {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: var(--spacing-ui-studio-gap-tight);
+}
+
 /* The line a description is written in. */
 .st-bar .st-alt-field {
   width: var(--spacing-ui-studio-alt-field);
