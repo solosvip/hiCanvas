@@ -37,6 +37,8 @@ export function installExportProbe({ host, session, interaction, transport, outp
     return iframe && !!getContentChannel(iframe)
   })
   let results = []
+  // The media board is asked three things, each on a page of its own (export-check.mjs): `media-web` what is in a
+  // frame, `media` the video and the picture, `media-failures` a capture that is stopped on the way.
   async function verify(kind) {
     if (kind === 'media') {
       const video = host.querySelector('[data-shape-id="shape:export-video"] video'), end = Date.now() + 10000
@@ -138,8 +140,8 @@ export function installExportProbe({ host, session, interaction, transport, outp
         insist(JSON.stringify(status) === beforePlayback, '临时初始影片改变了已挂载影片状态')
         results.push({ case: 'animation', final, moving, initialPixels, playback: status })
       } finally { unsubscribe() }
-    } else if (kind === 'media') {
-      for (const id of ['web', 'film', 'slide', 'video', 'image']) {
+    } else if (kind === 'media' || kind === 'media-web') {
+      for (const id of kind === 'media' ? ['video', 'image'] : ['web', 'film', 'slide']) {
         const video = id === 'video' ? host.querySelector('[data-shape-id="shape:export-video"] video') : null
         const playback = video && { time: video.currentTime, paused: video.paused }
         let expectedVideo
@@ -179,6 +181,7 @@ export function installExportProbe({ host, session, interaction, transport, outp
         }
         results.push({ case: id, width: rendered.width, height: rendered.height, sampled, playback, expectedVideo, initialPixels, expectedInitialVideo, initialBytes: initial.bytes.length })
       }
+    } else if (kind === 'media-failures') {
       for (const failure of ['dispose', 'cancel', 'timeout']) {
         const frame = await loadGeneratedFrame(exportWebHtml), container = doc.createElement('div'), iframe = doc.createElement('iframe')
         container.dataset.shapeId = 'shape:export-web'; iframe.dataset.embedContent = 'shape:export-web'
