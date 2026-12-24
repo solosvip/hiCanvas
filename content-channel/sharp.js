@@ -2,9 +2,9 @@
 // own, and a page in a frame that has one layer is drawn in layers altogether: at the size it was laid out at, and
 // magnified after, so that all of it turns soft, its still text too. While it is shown larger, nothing in it is to
 // need a layer: what moves is moved another way (./flat-motion.js), what only asks for a layer asks for it no more
-// (./page-rules.js), and what scrolls is held, as nobody can scroll it on the board. The picture, the animations
-// themselves, their times and their events stay the page's own, and stop() gives it back as it was, to the letter:
-// before its words are edited and before a picture is taken of it.
+// (./page-rules.js), and what scrolls, or stays while the page does, is held or written another way (./scrolling.js).
+// The picture, the animations themselves, their times and their events stay the page's own, and stop() gives it back
+// as it was, to the letter: before its words are edited and before a picture is taken of it.
 //
 // Some things cannot do without a layer (./layer-needs.js), and one is enough to leave the page soft whatever is done
 // to the rest: then nothing is done at all. The same goes for a movement that does not come out as it was, and for what
@@ -13,7 +13,8 @@
 import { MOVED, namesIn, near, numbers, registration, sameFilter, transitionsOf, underneath } from './flat-motion.js'
 import { PSEUDOS, createLayerNeeds, matchedBy } from './layer-needs.js'
 import { watchActs } from './page-acts.js'
-import { createPageRules, sayFlat, scriptedWay, unsay } from './page-rules.js'
+import { createInlineRules, createPageRules, deepStyled, scriptedWay } from './page-rules.js'
+import { createScrolling } from './scrolling.js'
 import { createWardrobe } from './worn-rules.js'
 
 // How often it is looked over without a sign of a change, in milliseconds.
@@ -22,8 +23,6 @@ const ROUND = 500
 const OVER = 8
 // How long after its start a movement is seen, in milliseconds.
 const SOON = 50
-// What the key of an element that scrolls ends in, where it is held.
-const HELD = ' held'
 // Turned soft and sharp again more often than this, in so many milliseconds, a page is worse to look at than a soft one:
 // it is left soft until for as long nothing in it has passed from one look to another, nor its rules have changed.
 const OFTEN = 4, WHILE = 5000
@@ -31,7 +30,7 @@ const OFTEN = 4, WHILE = 5000
 // `told()`: it needs fewer layers from now on, or there is much more to draw in it.
 export function createSharpDrawing(host, told = () => {}) {
   const { document } = host, root = document.documentElement, sheet = new host.CSSStyleSheet()
-  const rules = createPageRules(host, sheet), scrollersIn = createLayerNeeds(host)
+  const scrollersIn = createLayerNeeds(host)
   const styleOf = (element, pseudo) => host.getComputedStyle(element, pseudo || null)
   // Asked for; done; given up until asked for anew; something may have changed that is seen only by looking.
   let on = false, flat = false, left = false, dirty = true, news = false
@@ -42,21 +41,11 @@ export function createSharpDrawing(host, told = () => {}) {
   const { worn, keyOf, wear, takeOff, dress, leave } = createWardrobe(document, sheet, () => { news = true })
   // Has the style of the whole page worked out now; returns the animations there are.
   const settle = () => document.getAnimations()
+  const scrolling = createScrolling(host, { worn, keyOf, wear, takeOff, dress, settle }, () => { news = true })
+  // What in the page's rules, and in style attributes, asks for a layer.
+  const rules = createPageRules(host, sheet, scrolling.sheet), inline = createInlineRules()
   const keyFor = ({ effect }) => keyOf(effect.target, effect.pseudoElement ?? '')
 
-  // Style attributes that ask for a layer. The first time its text is kept, to be given back letter for letter; a
-  // script that writes it again and again has long had it spelled by the engine.
-  const inline = new Map(), deepStyled = ({ style }) => /3d|[xyz]\(/i.test(style?.transform)
-  function sayInline(element) {
-    const { style } = element
-    if (!style || !(style.willChange || deepStyled(element))) return
-    const text = element.getAttribute('style'), undo = sayFlat(style), earlier = inline.get(element)
-    if (undo.length) inline.set(element, { text: earlier ? null : text, ours: element.getAttribute('style'), undo: [...earlier?.undo ?? [], ...undo] })
-  }
-  function inlineIn(node) {
-    if (node.nodeType !== 1) return
-    for (const element of [node, ...node.querySelectorAll('[style]')]) sayInline(element)
-  }
 
   // The animations of each element, the lowest first, each with the way it is said flat. Not the transitions: they are
   // soon over, and what is said for them would start others.
@@ -291,15 +280,9 @@ export function createSharpDrawing(host, told = () => {}) {
   function goBack() {
     flat = false
     letGo(() => {
+      scrolling.off()
       for (const key of [...worn.keys()]) if (!groups.has(key)) takeOff(key)
-      hushed([...inline.keys()], () => {
-        rules.unsay()
-        for (const [element, { text, ours, undo }] of inline) {
-          if (text !== null && element.getAttribute('style') === ours) element.setAttribute('style', text)
-          else unsay(element.style, undo.reverse())
-        }
-      })
-      inline.clear()
+      hushed(inline.elements(), () => { rules.unsay(); inline.unsay() })
     })
   }
   // `change` says the `transform` of some in other words, and no more: those who pass from one to another by themselves
@@ -323,9 +306,9 @@ export function createSharpDrawing(host, told = () => {}) {
 
   function readRules() {
     if (flat || worn.size) quietly(goBack)
-    const found = rules.read(), attributeFilter = ['style', 'class', ...found.attributes]
-    suspects = found.suspects; turned = found.turned; dirty = true; seen = -Infinity
-    observer.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter })
+    const found = rules.read(), attributeFilter = ['style', 'class', 'hidden', 'open', ...found.attributes]
+    suspects = found.suspects; turned = found.turned; dirty = true; seen = -Infinity; scrolling.forget()
+    observer.observe(document, { subtree: true, childList: true, attributes: true, attributeOldValue: true, attributeFilter })
   }
   // Done at the end of a frame, once the page's own scripts are through and its style is worked out: what began in
   // this frame is said flat before the frame is drawn.
@@ -339,10 +322,11 @@ export function createSharpDrawing(host, told = () => {}) {
       const { drawn, passing } = moving()
       if (dirty && now - seen >= ROUND) {
         dirty = false; seen = now
+        // Other elements stay than did: all is given back, and done anew from how the page has it.
+        if (scrolling.stale(suspects)) quietly(goBack)
         const scrollers = scrollersIn(suspects)
-        blocked = !scrollers
-        for (const element of scrollers ?? []) wear(keyOf(element, '') + HELD, element, '', 'overflow:hidden!important;')
-        if (!blocked) dress()
+        blocked = !scrollers || scrolling.refuses(suspects)
+        if (!blocked) { scrolling.hold(scrollers); dress() }
       }
       const cannot = drawn.some(({ moves }) => moves.some(({ animation }) => refused.has(animation)))
       if (blocked || cannot) {
@@ -352,7 +336,11 @@ export function createSharpDrawing(host, told = () => {}) {
         if (spoken.size) quietly(letGo)
       } else {
         const fresh = drawn.filter(one => !done(one)), keys = new Set(drawn.map(one => one.key)), gone = [...groups.keys()].filter(key => !keys.has(key))
+        if (!flat) scrolling.look(suspects)
         if (!flat || fresh.length || gone.length) quietly(() => sayAll(drawn, fresh, gone))
+        // What stays is written last, when nothing else of the page is to move by what we do.
+        quietly(() => { blocked = !scrolling.write() })
+        if (blocked) { dirty = true; quietly(goBack) }
         // The page may have put its own list of them.
         if (!document.adoptedStyleSheets.includes(sheet)) dress()
       }
@@ -374,7 +362,7 @@ export function createSharpDrawing(host, told = () => {}) {
     quietly(goBack)
   }
   function sayAll(drawn, fresh, gone) {
-    if (!flat) { flat = news = true; hushed([...document.querySelectorAll('[style]')].filter(deepStyled), () => { rules.sayFlat(); inlineIn(root) }) }
+    if (!flat) { flat = news = true; hushed([...document.querySelectorAll('[style]')].filter(deepStyled), () => { rules.sayFlat(); inline.sayIn(root) }) }
     // None of this makes a layer, or does away with one.
     const had = news, old = [...fresh.map(({ key }) => key).filter(key => groups.has(key)), ...gone]
     const rest = bare(old).length ? null : sayAgain(fresh)
@@ -389,8 +377,17 @@ export function createSharpDrawing(host, told = () => {}) {
 
   const end = new host.ResizeObserver(lookOver)
   const soon = () => { if (on) { end.unobserve(root); end.observe(root) } }
-  const signed = ({ propertyName }) => {
+  const signed = ({ type, propertyName }) => {
     if (MOVED.includes(propertyName)) { news = true; passed = host.performance.now() }
+    // A popover opens with no sign of it on the page; one out of sight may have come in by what has just ended.
+    dirty ||= type === 'toggle' || scrolling.waits()
+    soon()
+  }
+  // By a script: nobody else scrolls. What stays was written for where it was, and is looked at anew.
+  const scrolled = () => {
+    if (!scrolling.scrolled()) return
+    quietly(goBack)
+    dirty = true; seen = -Infinity
     soon()
   }
   const resized = () => { readRules(); soon() }
@@ -406,16 +403,17 @@ export function createSharpDrawing(host, told = () => {}) {
   }
   const observer = new host.MutationObserver(records => {
     let now = false
-    for (const { type, target, attributeName, addedNodes } of records) {
+    for (const { type, target, attributeName, oldValue, addedNodes } of records) {
       if (attributeName === 'style') {
         const key = keyOf(target, ''), group = groups.get(key)
         if (group) keepCommitted(target, worn.get(key).css)
-        if (flat) sayInline(target)
+        if (flat) inline.say(target)
         if (group && inlineMoves(target) !== group.inline) group.stale = true
+        if (flat && scrolling.restyled(target, oldValue)) dirty = now = true
         continue
       }
       dirty = now = true
-      if (flat) for (const node of addedNodes) inlineIn(node)
+      if (flat) for (const node of addedNodes) inline.sayIn(node)
       // Another class may have the elements in it look otherwise underneath.
       if (type === 'attributes') for (const group of groups.values()) if ((target.parentNode ?? target).contains(group.element)) group.stale = true
     }
@@ -426,7 +424,7 @@ export function createSharpDrawing(host, told = () => {}) {
     else soon()
     observer.takeRecords()
   })
-  const signs = ['animationstart', 'animationend', 'transitionend', 'transitioncancel']
+  const signs = ['animationstart', 'animationend', 'transitionend', 'transitioncancel', 'toggle']
   const { Element: { prototype: element }, Animation: { prototype: animation }, KeyframeEffect: { prototype: effect } } = host
   // Frames the page gives are its own from then on.
   const forget = one => { spoken.delete(scripted.get(one)); scripted.delete(one) }
@@ -457,6 +455,7 @@ export function createSharpDrawing(host, told = () => {}) {
   function begin() {
     on = true; left = restless = false; turns = []
     for (const sign of signs) document.addEventListener(sign, signed, true)
+    document.addEventListener('scroll', scrolled, true)
     host.addEventListener('resize', resized)
     acts.begin()
     timer = host.setInterval(soon, ROUND)
@@ -469,12 +468,13 @@ export function createSharpDrawing(host, told = () => {}) {
     end.disconnect()
     observer.disconnect()
     for (const sign of signs) document.removeEventListener(sign, signed, true)
+    document.removeEventListener('scroll', scrolled, true)
     host.removeEventListener('resize', resized)
     acts.end()
     if (flat || worn.size) quietly(goBack)
-    // Nobody wears anything of the sheet now. It goes once no transition does: letGo() says why.
+    // Nobody wears anything of our sheets now. They go once no transition does: letGo() says why.
     void Promise.allSettled(settle().filter(one => one instanceof host.CSSTransition).map(one => one.finished)).then(() => {
-      if (!on) document.adoptedStyleSheets = document.adoptedStyleSheets.filter(one => one !== sheet)
+      if (!on) document.adoptedStyleSheets = document.adoptedStyleSheets.filter(one => one !== sheet && one !== scrolling.sheet)
     })
   }
   // What moves and is not over: what is over is drawn no more, however it is drawn.

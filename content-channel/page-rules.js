@@ -29,6 +29,37 @@ export function unsay(style, undo) {
   for (const { name, was, priority, ours } of undo) if (style.getPropertyValue(name) === ours) style.setProperty(name, was, priority)
 }
 
+export const deepStyled = ({ style }) => /3d|[xyz]\(/i.test(style?.transform)
+
+// Style attributes that ask for a layer. The first time its text is kept, to be given back letter for letter; a script
+// that writes it again and again has long had it spelled by the engine.
+export function createInlineRules() {
+  const said = new Map()
+  function say(element) {
+    const { style } = element
+    if (!style || !(style.willChange || deepStyled(element))) return
+    const text = element.getAttribute('style'), undo = sayFlat(style), earlier = said.get(element)
+    if (undo.length) said.set(element, { text: earlier ? null : text, ours: element.getAttribute('style'), undo: [...earlier?.undo ?? [], ...undo] })
+  }
+  return {
+    say,
+    // This one and all in it.
+    sayIn(node) {
+      if (node.nodeType !== 1) return
+      for (const element of [node, ...node.querySelectorAll('[style]')]) say(element)
+    },
+    // Those said otherwise.
+    elements: () => [...said.keys()],
+    unsay() {
+      for (const [element, { text, ours, undo }] of said) {
+        if (text !== null && element.getAttribute('style') === ours) element.setAttribute('style', text)
+        else unsay(element.style, undo.reverse())
+      }
+      said.clear()
+    },
+  }
+}
+
 // One way of moving: the frames of a @keyframes, or of an animation made by script. `flat`: what they are said flat
 // (./flat-motion.js flatFrames()), null where they cannot be; with `closed` set, with closed ends. `say()` has those
 // who move by it move by the flat properties, `back()` as the page has it. The animations go on by either. `shared`: whether
@@ -84,11 +115,11 @@ function keyframesWay(rule, scratch) {
 
 const rulesOf = sheet => { try { return sheet?.cssRules ?? [] } catch { return null } }
 
-// `ours`: the sheet that is not the page's.
-export function createPageRules(host, ours) {
+// `ours`: the sheets that are not the page's.
+export function createPageRules(host, ...ours) {
   const { document } = host, { style: scratch } = document.createElement('i')
   let read = [], hinted = [], undo = [], named = new Map(), ways = new Map()
-  const now = () => [...document.styleSheets, ...document.adoptedStyleSheets].filter(sheet => sheet !== ours)
+  const now = () => [...document.styleSheets, ...document.adoptedStyleSheets].filter(sheet => !ours.includes(sheet))
     .flatMap(sheet => [sheet, rulesOf(sheet)?.length])
   function scan(rules, parent, found) {
     for (const rule of rules) {
