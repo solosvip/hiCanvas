@@ -1,6 +1,7 @@
-// The parts of the studio interface's check (./studio-check.mjs) for the bar over what is chosen (#948): each thing of
-// the first three kinds chosen (drawn things, words, pictures), each of its buttons pressed, and what the local service
-// then keeps. The three hollow rectangles of the board are joined by things of their own (another hand's).
+// The parts of the studio interface's check (./studio-check.mjs) for the bar over what is chosen (#948): each kind of
+// thing chosen (drawn things, words, pictures; several, a frame, a group, a locked one; a video, a web page, slides),
+// its buttons pressed, and what the local service then keeps. The three hollow rectangles of the board are joined by
+// things of their own (another hand's).
 import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -8,6 +9,7 @@ import { crc32, deflateSync } from 'node:zlib'
 import { toRichText } from '@tldraw/tlschema'
 import { hands, tool } from './studio-hands.mjs'
 import { reloadWith } from './studio-steps.mjs'
+import { base64 as mp4 } from './video-data-grid-mp4.js'
 
 const bar = '[data-testid="studio.bar"]'
 const button = id => `[data-testid="${id}"]`
@@ -285,6 +287,154 @@ async function picturesPart(it, report, output) {
   report.alt = (await now()).props.altText
 }
 
+// Several things: lined up, tidied, grouped and taken apart, made one picture, saved. Then a frame and a locked one.
+async function thingsPart(it, report) {
+  const solid = (id, x, y) => shape(id, 'geo', x, y, { w: 120, h: 80, fill: 'solid' })
+  await drawnWith(it, [
+    solid('p', 560, 260), solid('q', 740, 300), solid('s', 660, 460),
+    shape('f', 'frame', 140, 520, { w: 260, h: 180 }), { ...shape('in', 'geo', 40, 40, { w: 100, h: 60, fill: 'solid' }), parentId: 'shape:f' },
+  ])
+  const { click, there, shapes, saved, became, from, nameless } = walking(it)
+  const at = async id => { const record = await saved(id); return `${Math.round(record.x)},${Math.round(record.y)}` }
+  const chooseAll = async () => {
+    it.press([620, 300])
+    for (const point of [[800, 340], [720, 500]]) it.press(point, [], ['shift'])
+    await it.until(() => it.beside('selection'), value => value?.selectedShapes?.length === 3, '选中三样')
+    await there(bar)
+    await it.settle()
+  }
+  await chooseAll()
+  assert.equal(await it.run(`document.querySelector('${bar} .st-bar-note').textContent`), '3 样')
+  assert.equal(await nameless(), 0)
+  await it.picture('bar-many')
+  await from('bar.arrange', button('bar.align-left'))
+  await it.until(() => at('q'), seen => seen === '560,300', '左对齐存下')
+  it.undo()
+  await it.until(() => at('q'), seen => seen === '740,300', '⌘Z 退回对齐')
+  await click(button('bar.pack'))
+  await it.until(() => at('q'), seen => seen !== '740,300', '整理存下')
+  it.undo()
+  await it.until(() => at('q'), seen => seen === '740,300', '⌘Z 退回整理')
+
+  await click(button('bar.group'))
+  await there(button('bar.ungroup'))
+  await click(button('bar.ungroup'))
+  await there(button('bar.arrange'))
+
+  await click(button('bar.export'))
+  await click(button('bar.transparent'))
+  const downloaded = it.downloads.length
+  await click(button('bar.export-as-png'))
+  await it.until(() => it.downloads.length, count => count > downloaded, '导出下载下来')
+  await there('[role="menu"]', 0)
+  await click(button('bar.merge'))
+  await it.until(async () => (await shapes()).filter(one => one.type === 'image').length, count => count === 1, '合成一张图')
+  it.undo()
+  await it.until(async () => (await shapes()).filter(one => one.type === 'image').length, count => count === 0, '⌘Z 退回合成')
+
+  // A frame: fitted to what is in it, and taken off.
+  const frame = async () => {
+    it.press([141, 640])
+    await it.until(() => it.beside('selection'), value => value?.selectedShapes?.[0]?.id === 'shape:f', '选中画框')
+    await there(button('bar.fit-frame'))
+    await it.settle()
+  }
+  await frame()
+  assert.equal(await nameless(), 0)
+  await it.picture('bar-frame')
+  await click(button('bar.fit-frame'))
+  await became('f', one => one.props.w, 200, '贴合内容')
+  it.undo()
+  await became('f', one => one.props.w, 260, '⌘Z 退回贴合')
+  await click(button('bar.remove-frame'))
+  await it.until(async () => (await shapes()).some(one => one.id === 'shape:f'), kept => !kept, '拆掉画框')
+  it.undo()
+  await it.until(async () => (await shapes()).some(one => one.id === 'shape:f'), Boolean, '⌘Z 退回画框')
+
+  // Locked (by another hand): the right press chooses it, and the bar unlocks it.
+  await it.elsewhere([{ type: 'toggle_lock', ids: ['shape:p'] }])
+  await became('p', one => one.isLocked, true, '锁上')
+  it.press([900, 640])
+  await there(bar, 0)
+  for (const type of ['mouseDown', 'mouseUp']) it.page.sendInputEvent({ type, x: 620, y: 300, button: 'right', clickCount: 1 })
+  await there(button('bar.unlock'))
+  await it.settle()
+  await it.picture('bar-locked')
+  await click(button('bar.unlock'))
+  await became('p', one => one.isLocked, false, '解锁存下')
+  report.things = true
+}
+
+// A video, a web page hiCanvas made and a slide set with a page.
+async function mediaPart(it, report, output) {
+  await it.load()
+  const { click, there, key, shapes, added, saved, nameless } = walking(it)
+  const files = ['film.mp4', 'again.mp4'].map(name => join(output, name))
+  for (const file of files) await writeFile(file, Buffer.from(mp4, 'base64'))
+  const give = async act => {
+    const chooser = it.playwright.waitForEvent('filechooser', { timeout: 10000 })
+    await act()
+    await (await chooser).setFiles(files.shift())
+  }
+  const video = await added(() => give(() => click(tool('asset'))), '放进来的视频')
+  const chosen = async id => {
+    await it.until(() => it.beside('selection'), value => value?.selectedShapes?.[0]?.id === id, `选中 ${id}`)
+    await there(bar)
+    await it.settle()
+    assert.equal(await nameless(), 0)
+  }
+  it.press([600, 400])
+  await chosen(video.id)
+  await it.picture('bar-video')
+  let downloaded = it.downloads.length
+  await click(button('tool.video-download'))
+  await it.until(() => it.downloads.length, count => count > downloaded, '视频下载下来')
+  await click(button('tool.video-alt-text'))
+  await there(button('media-toolbar.alt-text-input'))
+  it.page.insertText('一段方格')
+  await it.settle()
+  await click(button('tool.media-alt-text-confirm'))
+  await it.until(async () => (await shapes()).find(one => one.id === video.id).props.altText, seen => seen === '一段方格', '视频的描述存下')
+  const asset = (await shapes()).find(one => one.id === video.id).props.assetId
+  await give(() => click(button('tool.video-replace')))
+  await it.until(async () => (await shapes()).find(one => one.id === video.id).props.assetId, id => id !== asset, '换上了另一段')
+
+  const made = (id, x, y, props, extra) => ({ type: 'create_shape', id: `shape:${id}`, shapeType: 'embed', x, y,
+    props: { ...props, url: `data:text/html,<h1>${id}</h1>` }, meta: { cowartHtmlDraft: true }, ...extra })
+  await it.elsewhere([
+    made('page', 100, 430, { w: 300, h: 200 }),
+    { ...shape('deck', 'frame', 760, 480, { w: 360, h: 220 }), meta: { cowartAiSlides: true } },
+    made('slide', 20, 20, { w: 320, h: 180 }, { parentId: 'shape:deck' }),
+  ])
+  await it.until(() => saved('slide'), Boolean, '网页和幻灯片放上去')
+  it.press([250, 530])
+  await chosen('shape:page')
+  await it.picture('bar-page')
+  const words = button('tool.cowart-html-draft-dom-edit')
+  await click(words)
+  await there(`${words}[data-embed-action="finish-interaction"]`)
+  await click(words)
+  await there(`${words}:not([data-embed-action])`)
+  await click(button('tool.cowart-export-html-shape:page'))
+  downloaded = it.downloads.length
+  await click(button('bar.export-html'))
+  await it.until(() => it.downloads.length, count => count > downloaded, '网页导出下载下来')
+  await click(button('bar.more'))
+  await there('[role="menu"] [data-testid^="tool.cowart-"]', 2)
+  key('Escape')
+  await there('[role="menu"]', 0)
+
+  it.press([761, 590])
+  await chosen('shape:deck')
+  await it.picture('bar-slides')
+  await there(button('tool.cowart-export-slides-shape:deck'))
+  await there(button('tool.cowart-slides-present'), 0)
+  await click(button('bar.more'))
+  await there('[role="menu"] [data-testid^="tool.cowart-"]', 1)
+  report.media = true
+}
+
 export const studioBarParts = Object.freeze({
   'bar-shapes': { steps: shapesPart }, 'bar-words': { steps: wordsPart }, 'bar-pictures': { steps: picturesPart },
+  'bar-things': { steps: thingsPart }, 'bar-media': { steps: mediaPart },
 })
