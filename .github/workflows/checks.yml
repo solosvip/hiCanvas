@@ -353,10 +353,16 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-      - run: swift test --package-path desktop/mac
-      # The checks' control port (#621): in the development build, and none of it in the release build packing ships.
-      - run: swift build --package-path desktop/mac && node tools/shell-control.mjs --present desktop/mac/.build/debug/hiCanvas
-      - run: swift build -c release --package-path desktop/mac && node tools/shell-control.mjs --absent desktop/mac/.build/release/hiCanvas
+      # At the same time, the release build in a folder of its own: after the tests it took a quarter minute more (#918).
+      # The checks' control port (#621) is in the development build, and none of it in the release build packing ships.
+      - parallel:
+          - run: |
+              swift test --package-path desktop/mac
+              swift build --package-path desktop/mac
+              node tools/shell-control.mjs --present desktop/mac/.build/debug/hiCanvas
+          - run: |
+              swift build -c release --package-path desktop/mac --scratch-path "$RUNNER_TEMP/swift-release"
+              node tools/shell-control.mjs --absent "$RUNNER_TEMP/swift-release/release/hiCanvas"
       - run: mkdir -p .scratch && date > .scratch/swift-passed
       - uses: actions/cache/save@v6
         with:
