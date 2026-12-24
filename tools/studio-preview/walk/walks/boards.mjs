@@ -12,6 +12,36 @@ const menu = async name => {
   await u.wait(700)
 }
 
+// Every picture in the small looks keeps the shape it has on its board: how many were looked at, and the
+// furthest any of them is from it.
+const skew = looks =>
+  u.run(looks => {
+    const list = window.studio.host.boards.list.get(),
+      off = []
+    document.querySelectorAll(looks).forEach((look, at) => {
+      const things = window.studio.host.boards.look(list[at])
+      look.querySelectorAll('i').forEach((one, n) => {
+        const { width, height } = one.getBoundingClientRect()
+        if (things[n].type === 'image') off.push(Math.abs(width / height / (things[n].w / things[n].h) - 1))
+      })
+    })
+    return { seen: off.length, worst: Math.max(0, ...off) }
+  }, looks)
+await u.step('画板的小图', async () => {
+  await u.press('换一块画板')
+  const rows = await skew('.st-board-row .st-look')
+  await u.key('Escape', 1, 300)
+  await menu('所有画板')
+  const cards = await skew('.st-board-card .st-look')
+  u.say('菜单里', JSON.stringify(rows), '所有画板里', JSON.stringify(cards))
+  u.is(
+    '海报和画板上一个比例（差 1% 以内）',
+    [rows, cards].map(({ seen, worst }) => seen > 0 && worst < 0.01),
+    [true, true],
+  )
+  u.is('几样东西按画板上真有的数', (await page.locator('.st-board-card[data-on] small').textContent()).split(' · ')[1], '9 样东西')
+  await u.key('Escape', 1, 300)
+})
 await u.step('新建一块', async () => {
   const camera = await u.camera()
   await menu('新建画板')
