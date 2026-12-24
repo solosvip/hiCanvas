@@ -27,6 +27,7 @@
 .st-make-line::after,
 .st-make-line > .st-field {
   grid-area: words;
+  font: inherit;
   height: auto;
   min-height: var(--spacing-ui-studio-button);
   max-height: var(--spacing-ui-studio-prompt-most);
