@@ -40,7 +40,9 @@ function wordingValue(value) {
 const invalidNotice = () => { throw editFault('clipboard', 'Invalid external clipboard notice.') }
 
 // The port carries ordinary formats/content only. No event, clipboard API or
-// filesystem enters the editing layer. Pending IO never opens a preview gesture.
+// filesystem enters the editing layer: of files it says only that there are some
+// (`{ kind: 'files' }`), and puts them in itself (`placeFiles(point)`). Pending IO
+// never opens a preview gesture.
 export function createClipboardActions({ session, read, change, report, boardId, bookmarks, creationStyles }, port) {
   let pending = null, disposed = false, point = null, shift = false
   function reason({ own = false, menu = false } = {}) {
@@ -54,6 +56,8 @@ export function createClipboardActions({ session, read, change, report, boardId,
     return null
   }
   function cancel() { shift = false; if (pending) pending.cancelled = true }
+  // Where a pasted file goes: the middle of the view, or under the pointer when that is chosen.
+  const filePoint = state => Object.freeze({ ...(state.pasteAtCursor && point || { x: state.viewport.w / 2, y: state.viewport.h / 2 }) })
   function check(token) {
     const chosen = token.selection == null || JSON.stringify(read().selectedIds) === token.selection
     if (token.cancelled || reason({ own: true }) || !chosen) throw editError('clipboard.changed', [], { code: 'conflict' })
@@ -76,7 +80,7 @@ export function createClipboardActions({ session, read, change, report, boardId,
     const state = { ...read(), selectedIds: [...read().selectedIds] }, screenPoint = point || { x: state.viewport.w / 2, y: state.viewport.h / 2 }
     const worldPoint = screenToCanvas(screenPoint, state.camera)
     const viewport = { x: -state.camera.x, y: -state.camera.y, w: state.viewport.w / state.camera.z, h: state.viewport.h / state.camera.z }
-    const plainText = shift
+    const plainText = shift, filesAt = filePoint(state)
     pending = token; change({ clipboardBusy: true, lastError: null })
     return (async () => {
       try {
@@ -98,6 +102,8 @@ export function createClipboardActions({ session, read, change, report, boardId,
         // Legacy reading, 2026-11-30: with Shift held only the plain text is pasted.
         const formats = await port.read({ plainText })
         check(token)
+        // Files are the host's to put in, as those it gets by key: once this paste is over.
+        if (formats?.kind === 'files') { token.files = true; return { status: 'files' } }
         const external = formats?.kind === 'external-content'
         const notice = external ? noticeData(formats.notice) : null
         if (external && !['text', 'viewport-page'].includes(formats.placement)) throw editFault('clipboard', 'Invalid external clipboard placement.')
@@ -119,7 +125,10 @@ export function createClipboardActions({ session, read, change, report, boardId,
         }
         return { status: 'applied', reply }
       } catch (error) { if (!disposed) report(error); throw error }
-      finally { if (pending === token) { pending = null; if (!disposed) change({ clipboardBusy: false }) } }
+      finally {
+        if (pending === token) { pending = null; if (!disposed) change({ clipboardBusy: false }) }
+        if (token.files && !disposed) port.placeFiles(filesAt)
+      }
     })()
   }
   return {
@@ -129,8 +138,7 @@ export function createClipboardActions({ session, read, change, report, boardId,
     fileTarget() {
       const blocked = reason()
       if (blocked) return unavailable(blocked)
-      const state = read(), center = { x: state.viewport.w / 2, y: state.viewport.h / 2 }
-      return Object.freeze({ status: 'available', point: Object.freeze({ ...(state.pasteAtCursor && point || center) }) })
+      return Object.freeze({ status: 'available', point: filePoint(read()) })
     },
     availability(action) {
       // Menu controls focus the canvas before invoking an action. Describing
