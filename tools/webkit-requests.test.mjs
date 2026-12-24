@@ -5,13 +5,20 @@ import { askOutside } from './webkit-requests.mjs'
 
 const own = 'http://127.0.0.1:43405/', inside = `${RegExp.escape(own)}|data:`
 // Stands in for a page and what is behind it in Playwright (webkit-page.mjs pageInside): what WebKit is told, by session, and
-// which requests are announced at once, or wait to hear whether they are held. The first route has a page held, as there.
+// which requests are announced at once, or wait to hear whether they are held. As there, the first route of the window and
+// that of the page have it held, and WebKit refuses to be told the same twice, which Playwright itself passes over.
 function fakePage(without = []) {
   const said = [], announced = [], waiting = [], routes = []
-  const session = name => ({ send: async (method, params) => { said.push([name, method.replace('Network.', ''), params.url ?? params.disabled]) } })
+  const session = name => ({
+    send: async (method, params) => {
+      const one = [name, method.replace('Network.', ''), params.url ?? params.disabled]
+      if (params.url && said.some(before => before.join() === one.join())) throw new Error('already exists')
+      said.push(one)
+    },
+  })
   const hold = async one => {
     await one.send('Network.setResourceCachingDisabled', { disabled: true })
-    await one.send('Network.addInterception', { url: '.*', stage: 'request', isRegex: true })
+    await one.send('Network.addInterception', { url: '.*', stage: 'request', isRegex: true }).catch(() => {})
   }
   const delegate = {
     _session: session('起先'), _updateViewport() {}, _initializeSession: hold,
@@ -19,7 +26,11 @@ function fakePage(without = []) {
     _onRequest: (_session, event, held) => { announced.push([event.request.url, held]) },
   }
   for (const name of without) delete delegate[name]
-  const routed = whose => async (match, handler) => { if (routes.push([whose, match, handler]) === 1) await hold(delegate._session) }
+  const routed = whose => async (match, handler) => {
+    const first = !routes.some(([before]) => before === whose)
+    routes.push([whose, match, handler])
+    if (first) await hold(delegate._session)
+  }
   const context = { route: routed('窗口') }
   const playwright = { route: routed('页面'), _connection: { toImpl: () => ({ delegate, browserContext: { _options: {} } }) } }
   const asks = (...urls) => { for (const url of urls) delegate._onRequestWillBeSent(delegate._session, { request: { url } }) }
@@ -55,11 +66,20 @@ test('哪项检查自己再拦请求，页面自己的就也全停下来问，�
     await askOutside(fake.opened, inside, () => {})
     await fake.opened[whose].route(`${own}one.svg`, handler)
     assert.deepEqual(fake.routes[1].slice(1), [`${own}one.svg`, handler])
+    assert.deepEqual(fake.said.slice(2, 4), [['起先', 'setResourceCachingDisabled', true], ['起先', 'addInterception', '.*']])
     await fake.delegate._initializeSession(fake.session('换过'))
-    assert.deepEqual(fake.said.slice(2), ['起先', '换过'].flatMap(name => [[name, 'setResourceCachingDisabled', true], [name, 'addInterception', '.*']]))
+    assert.deepEqual(fake.said.slice(-2), [['换过', 'setResourceCachingDisabled', true], ['换过', 'addInterception', '.*']])
     fake.asks(`${own}a.js`)
     assert.deepEqual([fake.announced, fake.waiting], [[], [`${own}a.js`]])
   }
+})
+
+test('两处同时要拦，只跟 WebKit 说一次：说第二次它当出错，那项检查就红（#918）', async () => {
+  const fake = fakePage()
+  await askOutside(fake.opened, inside, () => {})
+  await Promise.all([fake.opened.playwright.route(() => true, () => {}), fake.opened.context.route(() => true, () => {})])
+  assert.equal(fake.said.filter(([, , value]) => value === '.*').length, 1)
+  assert.equal(fake.routes.length, 3)
 })
 
 test('Playwright 内部的写法变了，当场说清要照新版改哪个文件（#918）', async () => {

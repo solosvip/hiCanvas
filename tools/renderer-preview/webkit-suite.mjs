@@ -50,9 +50,10 @@ async function openWindow(browser, { origin, contentPort, errors, blocked, guard
   }
   const providerFrames = []
   const expected = request => request.isNavigationRequest() && request.frame() === opened.playwright.mainFrame() && request.url() === audit.expectedDocument
-  // The preview's own, and where it hosts content its publications and its page that frames a player (#781).
+  // The preview's own, with what its page makes itself (blob:), and where it hosts content its publications and its page that
+  // frames a player (#781).
   const hosted = `http://(?:[a-f0-9]{48}\\.localhost|${RegExp.escape(EMBED_RELAY_HOST)}):${contentPort}/`
-  const inside = [`${RegExp.escape(origin)}/`, ...contentPort ? [hosted] : []].join('|'), own = new RegExp(`^(?:${inside})`)
+  const inside = [`(?:blob:)?${RegExp.escape(origin)}/`, ...contentPort ? [hosted] : []].join('|'), own = new RegExp(`^(?:${inside})`)
   const decide = route => {
     const url = new URL(route.request().url())
     if (audit && ['http:', 'https:', 'file:', 'ws:', 'wss:'].includes(url.protocol) && !expected(route.request())) audit.requests.push(url.href)

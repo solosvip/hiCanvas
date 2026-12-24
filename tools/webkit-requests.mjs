@@ -40,14 +40,17 @@ export async function askOutside({ context, playwright: page }, inside, decide) 
     return delegate._onRequest(session, event, false)
   }
   await context.route(() => true, decide)
+  // Said once, though two should ask at the same moment: WebKit takes a second time for a mistake.
+  let holding = null
+  const holdAll = () => holding ??= (async () => {
+    all = true
+    await delegate._session.send('Network.setResourceCachingDisabled', { disabled: true })
+    await delegate._session.send('Network.addInterception', everything)
+  })()
   for (const whose of [context, page]) {
     const { route } = whose
     whose.route = async (...given) => {
-      if (!all) {
-        all = true
-        await delegate._session.send('Network.setResourceCachingDisabled', { disabled: true })
-        await delegate._session.send('Network.addInterception', everything)
-      }
+      await holdAll()
       return route.apply(whose, given)
     }
   }
