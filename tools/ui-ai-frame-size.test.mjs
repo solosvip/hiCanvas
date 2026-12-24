@@ -6,7 +6,7 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { UiRoot } from '../ui/kit/index.js'
 import { StylePanel } from '../ui/style-panel.js'
-import { leaving, typedSize } from '../ui/ai-frame-size.js'
+import { leaving, typedSize } from '../ui/ai-frame-edit.js'
 import { creationFixture } from './creation-test-fixture.mjs'
 import { drawInEnglish, noChinese } from './ui-english-render.mjs'
 
