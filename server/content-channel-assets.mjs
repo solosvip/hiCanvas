@@ -13,7 +13,7 @@ const bundles={
   // The player is written into every exported page, so it keeps only what it uses: the channel's
   // tables are frozen objects, which the bundler drops unused when told freezing has no other effect.
   'offline-slides.js':{format:'iife',pure:['Object.freeze'],files:['offline-slides.js','slides.js','content-policy.js','protocol.js',...words]},
-  'edit.js':{files:['edit.js','dom-editor.js','edit-protocol.js',...words]},
+  'edit.js':{files:['edit.js','dom-editor.js','page-words.js','page-places.js','edit-protocol.js',...words]},
   'capture.js':{dependency:'html2canvas',files:['capture.js','capture-realm.js','capture-render.js','capture-clip-fix.js','capture-protocol.js',...words]},
   'film-export.js':{
     dependency:'mediabunny',external:['./capture.js'],

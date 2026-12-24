@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import http from 'node:http'
 import { createContentHost } from './content-host.mjs'
 import { awakeTime } from './awake-time.mjs'
+import { PLACES_SCRIPT } from '../content-channel/index.js'
 
 const request = (url, host) => new Promise((resolve, reject) => {
   const parsed = new URL(url)
@@ -19,7 +20,7 @@ test('内容宿主按实例登记不同来源，仅发布文档并可立即撤�
   assert.notEqual(new URL(one.url).hostname,new URL(two.url).hostname)
   assert.match(new URL(one.url).hostname,/^[a-f0-9]{48}\.localhost$/)
   assert.ok(new URL(one.url).port)
-  assert.ok((await request(one.url)).text.endsWith('<h1>one</h1>'))
+  assert.ok((await request(one.url)).text.endsWith('<h1 data-hicanvas-at=0 >one</h1>'))
   assert.equal((await request(one.url,'not-registered.localhost:'+new URL(one.url).port)).status,403)
   assert.equal((await request(new URL('/api/canvas',one.url))).status,404)
   host.revoke(one.id,one.revokeToken)
@@ -31,7 +32,7 @@ test('实例脚本只发布固定白名单，别的实例路径、穿越和白�
   const one=await host.register({html:'<!doctype html><h1>channel</h1>',parentOrigin:'http://127.0.0.1:43218'})
   const two=await host.register({html:'two',parentOrigin:'http://127.0.0.1:43218'})
   const page=await request(one.url)
-  assert.ok(page.text.startsWith('<!doctype html><script type="module"'))
+  assert.ok(page.text.startsWith(`<!doctype html>${PLACES_SCRIPT}<script type="module"`))
   const script=page.text.match(/src="([^"]+)"/)[1]
   const bootstrap=await request(new URL(script,one.url))
   assert.equal(bootstrap.status,200)
@@ -81,6 +82,17 @@ test('编辑原文是每实例固定纯文本，保留资源原址且计入总�
   await assert.rejects(limited.register({html:'12345',parentOrigin}),e=>e.status===507)
   host.revoke(one.id,one.revokeToken)
   assert.equal((await request(new URL(path,one.url))).status,403)
+})
+
+// #876: what a page's words are edited by (content-channel/page-words.js).
+test('显示的网页在每个标签上标出它写在原文哪里，排在最前的一小段脚本负责收走；导出影片用的那份不标',async t=>{
+  const html='<!doctype html>\n<h1 class=a>字</h1><script>const s="<p>不是标签</p>"</script>',parentOrigin='http://127.0.0.1:43218'
+  const host=createContentHost();t.after(()=>host.close())
+  const shown=(await request((await host.register({html,parentOrigin})).url)).text
+  assert.ok(shown.startsWith('<!doctype html>'+PLACES_SCRIPT),'收记号的脚本要排在最前')
+  assert.ok(shown.endsWith('\n<h1 data-hicanvas-at=16  class=a>字</h1><script data-hicanvas-at=34 >const s="<p>不是标签</p>"</script>'),shown)
+  const frames=(await request((await host.register({html,parentOrigin,forExport:true})).url)).text
+  assert.ok(!/data-hicanvas-at|hicanvas-places/.test(frames)&&frames.endsWith(html.slice(15)))
 })
 
 test('成功续租可跨过原到期点，新的到期时间仍会回收',async t=>{

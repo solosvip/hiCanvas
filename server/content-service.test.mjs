@@ -5,6 +5,7 @@ import {mkdtemp,mkdir,writeFile,rm,symlink} from 'node:fs/promises'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {createHiCanvasService} from './local-service.mjs'
+import {PLACES_SCRIPT} from '../content-channel/index.js'
 import http from 'node:http'
 const contentGet=url=>new Promise((resolve,reject)=>{
   const u=new URL(url);http.get({hostname:'127.0.0.1',port:u.port,path:u.pathname,headers:{host:u.host},agent:false},res=>{const chunks=[];res.on('data',x=>chunks.push(x));res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,text:Buffer.concat(chunks).toString()}))}).on('error',reject)
@@ -32,8 +33,8 @@ test('启动信息始终提供内容宿主运行时端口，只有父来源可�
   const created=await on.api('/api/content-host/instances','POST',{html:'<h1>x</h1>'})
   assert.equal(created.status,201)
   const html=(await contentGet(created.body.url)).text
-  assert.match(html,/^<script type="module" src="\/\.hicanvas-channel\//)
-  assert.ok(html.endsWith('<h1>x</h1>'))
+  assert.ok(html.startsWith(PLACES_SCRIPT+'<script type="module" src="/.hicanvas-channel/'))
+  assert.ok(html.endsWith('<h1 data-hicanvas-at=0 >x</h1>'))
   // A page speaks for all its frames at once: what the host does not have for it is named, and a wrong token undoes nothing.
   const tell=(method,instances)=>on.api('/api/content-host/instances',method,{instances})
   const {id,revokeToken}=created.body,stranger='c'.repeat(48)
