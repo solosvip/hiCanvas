@@ -87,10 +87,10 @@ test('英文走查也按段走：每一段都在名单上，同一项的几段�
 })
 
 test('英文界面的窄窗口每个宽度分几份走：每一轮正好在一份里，几份都在检查的名单上、主题一样（#886）', () => {
-  const rounds = ['全选', '矩形', '图片', '视频', '网页', '影片', '幻灯片', '演示和快捷键'], pieces = [1, 2, 3, 4]
+  const rounds = ['全选', '矩形', '图片', '视频', '网页', '影片', '幻灯片', '演示和快捷键'], pieces = [1, 2, 3, 4, 5, 6]
   assert.equal(narrowPieces, pieces.length)
   assert.deepEqual(pieces.flatMap(piece => roundsOf(rounds, piece)).sort(), rounds.toSorted())
-  for (const piece of pieces) assert.ok(roundsOf(rounds, piece).length >= 2, `第 ${piece} 份`)
+  for (const piece of pieces) assert.ok(roundsOf(rounds, piece).length >= 1, `第 ${piece} 份`)
   for (const width of narrowWidths) {
     const ids = pieces.map(piece => `narrow-${width}-${piece}`)
     assert.ok(ids.every(id => englishParts[id]?.width === width), `${width}`)
