@@ -50,6 +50,13 @@ test('同一路的检查共用一个浏览器程序：一项接一项交给它�
   assert.deepEqual(second, { pid: first.pid, code: 3, said: 'webkit-suite.mjs 3 2/3\n' })
 })
 
+test('一项没过，浏览器跟着换新的：它可能留下一个再不应答的网页，下一项不受牵连（#918）', async t => {
+  const run = await lane(t), failed = await run('3'), next = await run('0')
+  assert.equal(failed.code, 3)
+  assert.equal(next.code, 0)
+  assert.notEqual(next.pid, failed.pid)
+})
+
 test('它自己倒了，手上那项算没过，说过的话留着；下一项换一个新的（#918）', async t => {
   const run = await lane(t), fallen = await run('dies'), next = await run('0')
   assert.equal(fallen.code, 1)

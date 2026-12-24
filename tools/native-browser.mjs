@@ -23,7 +23,10 @@ export function keepBrowser(env, { start = startProgram } = {}) {
     mine.stderr.on('data', heard)
     mine.on('message', ({ said, code }) => {
       if (said !== undefined) heard(said)
-      if (code !== undefined && child === mine) end(code)
+      if (code === undefined || child !== mine) return
+      // One that failed may have left a page that answers nothing any more, for whose end the next check would wait.
+      if (code) stop(code)
+      else end(code)
     })
     // Gone by itself: what it was at has failed, and the next check gets a new one.
     const gone = () => {
@@ -35,7 +38,7 @@ export function keepBrowser(env, { start = startProgram } = {}) {
     mine.once('close', gone)
   }
   // Whatever it is at is stopped, and the program with it.
-  const stop = () => {
+  const stop = (code = 1) => {
     const mine = child
     child = null
     if (mine) {
@@ -43,7 +46,7 @@ export function keepBrowser(env, { start = startProgram } = {}) {
       mine.once('close', () => clearTimeout(hard))
       mine.kill('SIGTERM')
     }
-    end(1)
+    end(code)
   }
   open()
   return {
@@ -60,6 +63,6 @@ export function keepBrowser(env, { start = startProgram } = {}) {
       })
       check.once('close', () => { if (job?.say === say) stop() })
     },
-    stop,
+    stop: () => stop(),
   }
 }

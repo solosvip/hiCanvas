@@ -4,6 +4,7 @@
 // A manifest that names none refuses to run.
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { launchWebKit, newWebKitPage } from '../webkit-page.mjs'
 import { askOutside } from '../webkit-requests.mjs'
@@ -116,9 +117,11 @@ export async function runSuite(file, kept) {
     return 0
   } catch (error) {
     await writeFile(manifest.result, JSON.stringify({ error: error.stack, samples, errors, blocked }, null, 2))
-    const picture = window && !window.isDestroyed() ? window.webContents.capturePage() : Promise.reject()
-    await picture.then(image => writeFile(join(manifest.output, 'failure.png'), image.toPNG())).catch(() => {})
     console.error(error)
+    // A page that answers nothing any more gives no picture either: it is not waited for until the check's time is up.
+    const picture = window && !window.isDestroyed() ? window.webContents.capturePage() : Promise.reject()
+    const kept = picture.then(image => writeFile(join(manifest.output, 'failure.png'), image.toPNG())).catch(() => {})
+    await Promise.race([kept, delay(10000)])
     return 1
   } finally { if (!kept) await browser.close() }
 }
