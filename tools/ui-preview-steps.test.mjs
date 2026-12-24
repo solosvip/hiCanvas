@@ -244,7 +244,15 @@ test('重新载入：叫它的那句回话被页面带走不算错，别的报�
   await assert.rejects(reloaded(broken.driver, 'true', { now: broken.now }), /ReferenceError/)
 })
 
-test('重新载入：新页面到时限还没好就红，说清在等什么', async () => {
+test('重新载入：新页面到时限还没好就红，说清在等什么、页面走到了哪一步', async () => {
   const never = reloading('', Infinity)
-  await assert.rejects(reloaded(never.driver, 'window.button', { most: 3000, now: never.now }), /3 秒还没好，在等：window\.button/)
+  await assert.rejects(reloaded(never.driver, 'window.button', { most: 3000, now: never.now }), /3 秒还没好，在等：window\.button；页面现在：.*destroyed/)
+  const page = {
+    window: {}, performance: { getEntriesByType: () => [{ name: 'a.js' }] },
+    document: { readyState: 'loading', body: { innerText: '载入中' }, querySelectorAll: () => [{ src: 'a.js' }, { href: 'b.css' }] },
+  }
+  const half = { ...never.driver, run: async script => script.startsWith('(() =>') &&
+    new Function(...Object.keys(page), `return ${script}`)(...Object.values(page)) }
+  await assert.rejects(reloaded(half, 'window.button', { most: 3000, now: never.now }),
+    /"旧页面还在":false,"读到":"loading","显示":"载入中","来了的文件":1,"没来的":\["b\.css"\]/)
 })
