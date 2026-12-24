@@ -17,10 +17,19 @@ function words(it) {
     .find(e => (e.getAttribute('aria-label') ?? (e.querySelector('.ui-menu-label')?.firstChild ?? e).textContent).trim() === ${JSON.stringify(name)})`
   const point = (scope, name) => run(`(e => { if (!e || e.disabled || e.hasAttribute('data-disabled')) return null
     const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)] })(${named(scope, name)})`)
-  const press = async (scope, name) => {
+  const aim = async (scope, name) => {
     await until(() => point(scope, name), Boolean, `${name} 能按`)
-    it.press(await steady(() => point(scope, name), `${name} 停稳`))
+    return steady(() => point(scope, name), `${name} 停稳`)
+  }
+  const press = async (scope, name) => {
+    it.press(await aim(scope, name))
     await settle()
+  }
+  // A press that opens another board: nothing is asked of the page while it goes, only where it has come to.
+  const go = async (scope, name, there) => {
+    const at = await aim(scope, name), arrived = it.playwright.waitForURL(address => there(address.searchParams.get('conversation')))
+    it.press(at)
+    await arrived
   }
   const has = (scope, name, attribute) => run(`(e => e?.getAttribute(${JSON.stringify(attribute)}) ?? null)(${named(scope, name)})`)
   const read = selector => run(`document.querySelector(${JSON.stringify(selector)})?.textContent.trim() ?? null`)
@@ -28,7 +37,7 @@ function words(it) {
     page.insertText(text)
     await settle()
   }
-  return { press, has, read, type }
+  return { press, go, has, read, type }
 }
 
 const focused = it => it.run(`(e => e?.getAttribute('data-testid') ?? e?.getAttribute('aria-label') ?? e?.className ?? null)(document.activeElement)`)
@@ -169,7 +178,9 @@ async function boardsPart(it, report) {
   const geo = (name, x) => ({ type: 'create_shape', id: `shape:${name}`, shapeType: 'geo', x, y: 0, props: { w: 100, h: 80 } })
   await it.ask(`/api/conversations/${it.board}`, 'PUT', { title: '第一块' })
   await it.load()
-  const { key, there } = hands(it), { press, read, type } = words(it)
+  // The boards opened from here come without the language the first one's address gave.
+  await it.run(`localStorage.setItem('hicanvas:preferences', JSON.stringify({ version: 13, user: { id: 'studio-boards', locale: 'zh-cn' } }))`)
+  const { key, there } = hands(it), { press, go, read, type } = words(it)
   const second = await another(it, '第二块', [geo('p', 0), geo('q', 300)])
   await press('.st-top', '换一块画板')
   await there('.st-board-row .st-look [data-type]', 5)
@@ -177,7 +188,7 @@ async function boardsPart(it, report) {
     e.querySelector('small').textContent, e.querySelectorAll('.st-look [data-type]').length])`))
   assert.deepEqual(listed.sort(), [['第一块', '正在看', 3], ['第二块', '刚刚', 2]])
   await it.picture('boards-list')
-  await press('.ui-menu', '第二块')
+  await go('.ui-menu', '第二块', id => id === second)
   await opened(it, second, 2)
   await there('.st-dock')
   assert.equal(await read('.st-title'), '第二块', '换过去还是新界面')
@@ -214,11 +225,11 @@ async function boardsPart(it, report) {
   await press('.st-small-dialog', '删除')
   await it.until(cards, value => value.length === 2, '删掉以后')
   assert.equal(await titleOf(it, third), null)
-  await press('.st-all-boards', '改过的')
+  await go('.st-all-boards', '改过的', id => id === it.board)
   await opened(it, it.board, 3)
   await press('.st-top', '换一块画板')
-  await press('.ui-menu', '新建画板')
-  await it.until(() => read('.st-title'), value => value && !['改过的', '第二块'].includes(value), '新建的画板打开')
+  await go('.ui-menu', '新建画板', id => id && ![it.board, second].includes(id))
+  await it.until(() => read('.st-title'), Boolean, '新建的画板打开')
   await there('.st-dock')
   assert.equal(await it.count('.hicanvas-new-editor [data-shape-id]'), 0)
   report.made = await read('.st-title')
