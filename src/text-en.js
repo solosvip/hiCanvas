@@ -184,6 +184,7 @@ export const appTextEn = Object.freeze({
     originalMissing: 'This image has no original file to read.', originalUnreadable: status => `Couldn’t read this image: ${status}`,
     slidePageNotDrawn: 'An image page couldn’t be drawn.', downloadFailed: status => `Couldn’t read the original: ${status}`,
     pageChanged: 'This web page was changed elsewhere; this text edit wasn’t saved.',
+    pageWordsMade: 'The page works out these words itself. To change them, ask the Agent.',
     pageNotReady: 'Web page editing isn’t ready yet. Try again in a moment.', printClosed: 'Printing was closed.',
     printBusy: 'The last print is still being prepared.', printIncomplete: 'The print preview is incomplete.',
     printTimeout: 'Preparing the print preview took too long.', printUnreadable: 'The print preview couldn’t be read.',

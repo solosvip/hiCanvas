@@ -7,7 +7,6 @@ export {renderContentCapture,renderContentFilmFrame,renderContentFilmAudio} from
 export {legacyAudioScript} from './film-export-clock.js'
 export {waitForFilmTask,waitForFilmAPI,prepareFilmAssets,seekFilmFrame} from './film-frame-ready.js'
 export {createContentEditorSession} from './edit-parent.js'
-export { COWART_DOM_EDITOR_STYLE_ID, COWART_DOM_EDITOR_ACTIVE_ATTRIBUTE, COWART_DOM_EDITOR_HOVER_ATTRIBUTE, COWART_DOM_EDITOR_SELECTED_ATTRIBUTE, COWART_DOM_EDITOR_EDITABLE_ATTRIBUTE, COWART_DOM_EDITOR_ADDED_CONTENTEDITABLE_ATTRIBUTE, cowartHtmlDraftDataUrl, serializeHtmlDoctype, serializeCowartHtmlDraftDocument, isCowartDomTextElement, cowartDomSelectionTarget, placeCowartDomCaret, captureCowartDomTextSelection, restoreCowartDomTextSelection, createCowartHtmlDraftDomEditorSession } from './dom-editor.js'
 
 export {isInteractiveSlideClick} from './slides.js'
 // What the channel says, in the 界面语言 (also its own light entry, words.js).
@@ -15,4 +14,5 @@ export {describeContent,recognizedSaid} from './words.js'
 export {contentSandbox,isolatedContentSandbox} from './content-policy.js'
 export {EMBED_RELAY_HOST,embedRelayed,embedRelayUrl,embedRelayPlayer} from './embed-relay.js'
 export {CONTENT_DEFAULT_MARK} from './edit-protocol.js'
-export {SYSTEM_FONT_FACES,shownCss,shownFontList,writtenFonts} from './system-fonts.js'
+export {PLACES_SCRIPT,placed} from './page-places.js'
+export {SYSTEM_FONT_FACES,shownCss,shownFontList} from './system-fonts.js'

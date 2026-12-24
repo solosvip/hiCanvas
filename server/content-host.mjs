@@ -1,4 +1,4 @@
-import {isolatedContentSandbox,EMBED_RELAY_HOST} from '../content-channel/index.js'
+import {isolatedContentSandbox,EMBED_RELAY_HOST,PLACES_SCRIPT,placed} from '../content-channel/index.js'
 import {serveEmbedRelay} from './content-embed-relay.mjs'
 import { createServer } from 'node:http'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
@@ -79,10 +79,11 @@ export function createContentHost({now=awakeTime(),ttl=30*60*1000,silence=150*10
       }
       return inTurn(async()=>{
       const {port}=await info()
-      const prepared=publication||await prepare(html,{...context,parentOrigin})
+      // What is shown can be edited: each element says where its author wrote it, for the words to go back there (#876).
+      const prepared=publication||await prepare(forExport?html:placed(html),{...context,parentOrigin})
       const assets=publication?null:await readChannelAssets()
-      // Editing restores authored resource spellings inside the content realm.
-      // Its immutable original is instance-local plain text, charged to the
+      // Editing puts the words changed into the author's file, inside the content
+      // realm. That immutable original is instance-local plain text, charged to the
       // same user-content memory budget; it is never fetched by the parent.
       const editSource=Buffer.from(html)
       const size=[...prepared.files.values()].reduce((sum,file)=>sum+(file.bytes?.length??0),0)+(publication?0:editSource.length)
@@ -98,7 +99,7 @@ export function createContentHost({now=awakeTime(),ttl=30*60*1000,silence=150*10
       const source=prefix+'bootstrap.js?instance='+id+'&parent='+encodeURIComponent(parentOrigin)
       const script=`<script type="module" src="${source}"></script>`
       const original=document.bytes.toString('utf8')
-      const first=script+contentDefaults(original,language)
+      const first=(forExport?'':PLACES_SCRIPT)+script+contentDefaults(original,language)
       const shown=shownFontsIn(original,language)
       const injected=/^\s*<!doctype[^>]*>/i.test(shown)?shown.replace(/^(\s*<!doctype[^>]*>)/i,'$1'+first):first+shown
       files.set(prepared.path,{...document,bytes:Buffer.from(injected)})

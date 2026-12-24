@@ -81,6 +81,7 @@ export const contentText = Object.freeze({
     videoUnreadable: '影片中的视频需要可读取的内联或本地文件。',
     videoReadFailed: '影片中的视频文件读取失败。',
     videoUndecodable: '当前环境无法解码影片中的视频。',
+    videoDecoderLost: '影片中的视频这会儿解不出来，过一会儿再导出一次。一直这样的话，换一个视频文件。',
     videoFrameMissing: '嵌入视频缺少指定时间的帧。',
     badStage: '影片导出阶段回报无效。',
     badAudioData: '影片音轨数据无效或超过上限。',
