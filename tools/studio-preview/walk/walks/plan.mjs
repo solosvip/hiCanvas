@@ -30,9 +30,12 @@ await u.step('全貌', async () => {
   await u.wait(500)
   await mark('shape:bailu', 0.45, 0.62)
   await mark('shape:bailu', 0.35, 0.22)
+  // The mark just put is still open, and nothing is shown over what is chosen while one is.
+  await u.key('Escape')
   await u.choose('shape:daxue')
   await u.page.mouse.move(700, 4)
   await u.wait(900)
+  u.is('选中的图上面有工具条', await u.page.locator('.st-bar').count(), 1)
   await u.shot('tour')
   const boxes = await u.run(() => {
     const at = selector =>
