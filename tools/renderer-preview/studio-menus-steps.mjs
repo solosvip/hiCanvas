@@ -421,7 +421,65 @@ async function noticesPart(it, report) {
   it.errors.splice(0)
 }
 
+// An empty board, one dragged out of view, and a frame too big for the window.
+async function hintsPart(it) {
+  const { there, click, key, shapes } = hands(it)
+  const hint = id => `[data-testid="hint.${id}"]`, count = n => it.until(shapes, all => all.length === n, `画板上 ${n} 个`)
+  const picture = async name => {
+    await it.until(() => it.run('document.getAnimations().filter(a => a.playState === "running").length'), n => n === 0, '动画放完')
+    await it.picture(name)
+  }
+  const wheel = (deltaX, deltaY) => it.page.sendInputEvent({ type: 'mouseWheel', x: 600, y: 400, deltaX, deltaY })
+  const box = selector => it.run(`(() => { const r = document.querySelector('${selector}').getBoundingClientRect(); return [r.left, r.top] })()`)
+  const at = (x, y) => found => Math.abs(found[0] - x) < 2 && Math.abs(found[1] - y) < 2
+  await there(hint('empty'), 0)
+
+  // A frame drawn, then dragged so that its top is above the window: its name stays under the bar, at its left side.
+  key('f')
+  it.page.sendInputEvent({ type: 'mouseMove', x: 700, y: 200 })
+  it.page.sendInputEvent({ type: 'mouseDown', x: 700, y: 200, button: 'left', clickCount: 1 })
+  it.page.sendInputEvent({ type: 'mouseMove', x: 1100, y: 700, button: 'left' })
+  it.page.sendInputEvent({ type: 'mouseUp', x: 1100, y: 700, button: 'left', clickCount: 1 })
+  await count(4)
+  await there(hint('frame'), 0)
+  wheel(0, -300)
+  await there(hint('frame'))
+  await it.until(() => box(hint('frame')), at(700, 56), '名字贴在顶上')
+  wheel(200, 0)
+  await it.until(() => box(hint('frame')), at(900, 56), '名字跟着画框走')
+  await picture('hint-frame')
+  key('Escape')
+  await click(hint('frame'))
+  key('Backspace')
+  await count(3)
+  await there(hint('frame'), 0)
+
+  wheel(-3000, 0)
+  await there(hint('away'))
+  await picture('hint-away')
+  await click(`${hint('away')} button`)
+  await there(hint('away'), 0)
+
+  key('a', ['meta'])
+  key('Backspace')
+  await count(0)
+  await there(hint('empty'))
+  await picture('hint-empty')
+  let choosers = 0
+  it.playwright.on('filechooser', () => { choosers++ })
+  await click(hint('picture'))
+  await it.until(() => choosers, n => n === 1, '放图片叫出选文件')
+  await click(hint('library'))
+  await there('.ui-dialog')
+  key('Escape')
+  await there('.ui-dialog', 0)
+  it.undo()
+  await count(3)
+  await there(hint('empty'), 0)
+}
+
 export const studioMenuParts = Object.freeze({
+  hints: { steps: hintsPart },
   right: { steps: rightPart }, 'right-out': { steps: rightOutPart }, create: { steps: createPart }, 'export': { steps: exportPart },
   notices: { steps: noticesPart },
 })

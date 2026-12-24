@@ -687,6 +687,11 @@ typography:
     fontSize: 13px
     fontWeight: 400
     lineHeight: 20px
+  ui-studio-empty:
+    fontFamily: '"hiCanvas CJK", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif'
+    fontSize: 20px
+    fontWeight: 600
+    lineHeight: 28px
 spacing:
   control-edge: 2px
   control-pad-y: 1px
@@ -1145,6 +1150,8 @@ spacing:
   ui-studio-spin: 14px
   ui-studio-spin-line: 1.5px
   ui-studio-rise-far: 12px
+  ui-studio-way: 180px
+  ui-studio-frame-name-most: 240px
 rounded:
   text-highlight: 2px
   toast: 9px

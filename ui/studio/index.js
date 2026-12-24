@@ -11,6 +11,7 @@ import { BoardMenu } from './board-menu.js'
 import { CreateMenu } from './create-menu.js'
 import { Corner } from './corner.js'
 import { Dock } from './dock.js'
+import { OverBoard } from './over-board.js'
 import { StudioLanguage, useStudioText } from './language.js'
 import { LinkWindow } from './link-window.js'
 import { Button, keyText } from './parts.js'
@@ -52,6 +53,7 @@ export function StudioUi({ interaction, beginToolDrag, navigate, attachMinimap, 
   return h(UiRoot, { theme, className: 'st-root', 'data-calm': calm || undefined },
     h(UiLanguage, { interaction, describe }, h(StudioLanguage.Provider, { value: language },
       h('div', { ref: stage, className: 'st-stage' }, alone ? h(Back, { interaction, onError }) : h(Fragment, null,
+        h(OverBoard, { interaction, navigate, app, onOpen: open, onError }),
         app && h(Corner, { interaction, navigate, map, theme, app, onOpen: open, onError }),
         h(Strip, { interaction, navigate, attachMinimap, map, raised, onError }),
         h(Pen, { interaction, onError }),

@@ -1,0 +1,139 @@
+/* What is said over the board itself (#949): where to start on an empty one, the way back to what has been dragged
+   out of view, and the name of a frame kept in view while its top is out of it. They come before the tools in the
+   page, so the tools and windows lie over them. */
+
+/* In the middle of the room over the dock. */
+.st-root .st-empty {
+  position: absolute;
+  top: var(--spacing-none);
+  right: var(--spacing-none);
+  bottom: calc(var(--spacing-ui-studio-edge) + var(--spacing-ui-studio-dock));
+  left: var(--spacing-none);
+  display: grid;
+  justify-items: center;
+  width: fit-content;
+  height: fit-content;
+  margin: auto;
+  text-align: center;
+  animation: st-fade var(--motion-ui-studio-slow) var(--ease-ui-studio-ease);
+}
+
+.st-root .st-empty h2 {
+  margin: var(--spacing-none) var(--spacing-none) var(--spacing-ui-studio-gap-words);
+  font-family: var(--font-ui-studio-empty);
+  font-size: var(--text-ui-studio-empty);
+  font-weight: var(--font-weight-ui-studio-empty);
+  line-height: var(--leading-ui-studio-empty);
+}
+
+.st-root .st-empty p {
+  margin: var(--spacing-none) var(--spacing-none) var(--spacing-xl);
+  color: var(--color-ui-studio-ink-2);
+}
+
+.st-empty-ways {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--spacing-ui-studio-way);
+  gap: var(--spacing-md);
+}
+
+.st-root .st-way {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: var(--spacing-ui-studio-gap-tight);
+  padding: var(--spacing-ui-studio-gap-card);
+  border: none;
+  border-radius: var(--radius-lg);
+  outline: none;
+  background: var(--color-ui-studio-surface);
+  text-align: left;
+  box-shadow: var(--shadow-ui-studio-card);
+  cursor: pointer;
+  transition: transform var(--motion-ui-studio-mid) var(--ease-ui-studio-ease), box-shadow var(--motion-ui-studio-mid) var(--ease-ui-studio-ease);
+}
+
+.st-root .st-way:hover {
+  transform: translateY(calc(-1 * var(--spacing-ui-studio-gap-tight)));
+  box-shadow: var(--shadow-ui-studio-float);
+}
+
+.ui-focus-rings .st-way:focus-visible {
+  box-shadow: var(--shadow-ui-studio-ring);
+}
+
+.st-way > svg {
+  margin-bottom: var(--spacing-ui-studio-gap-row);
+  color: var(--color-ui-studio-brand-ink);
+}
+
+.st-way b {
+  font-weight: var(--font-weight-ui-studio-name);
+}
+
+.st-way small {
+  color: var(--color-ui-studio-ink-2);
+  font-size: var(--text-ui-studio-small);
+  line-height: var(--leading-ui-studio-small);
+}
+
+/* Right over the dock, on its axis wherever it has stepped to. */
+.st-root .st-away {
+  position: absolute;
+  right: var(--spacing-none);
+  bottom: calc(var(--spacing-ui-studio-edge) + var(--spacing-ui-studio-dock) + var(--spacing-ui-studio-edge));
+  left: var(--spacing-none);
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-ui-studio-gap-tight);
+  width: fit-content;
+  height: var(--spacing-ui-studio-strip);
+  margin-inline: auto;
+  padding: var(--spacing-none) var(--spacing-xs) var(--spacing-none) var(--spacing-md);
+  border-radius: var(--radius-lg);
+  background: var(--color-ui-studio-surface);
+  color: var(--color-ui-studio-ink-2);
+  white-space: nowrap;
+  box-shadow: var(--shadow-ui-studio-float);
+  translate: var(--st-dock-shift, var(--spacing-none));
+  transition: translate var(--motion-ui-studio-slow) var(--ease-ui-studio-ease);
+  animation: st-up var(--motion-ui-studio-slow) var(--motion-ui-studio-mid) var(--ease-ui-studio-ease) backwards;
+}
+
+.st-root .st-away .st-btn {
+  color: var(--color-ui-studio-brand-ink);
+  font-weight: var(--font-weight-ui-studio-name);
+}
+
+/* Under the bar at the top, in line with it; it lies over whatever has scrolled under it, so it brings its own
+   ground. Where it stands (--st-x) and how much of its frame is in view (--st-room) are written on it. */
+.st-root .st-frame-name {
+  position: absolute;
+  top: var(--spacing-ui-studio-head);
+  left: var(--spacing-none);
+  max-width: min(var(--spacing-ui-studio-frame-name-most), var(--st-room));
+  height: var(--spacing-xl);
+  padding: var(--spacing-none) var(--spacing-sm);
+  overflow: hidden;
+  border: none;
+  border-radius: var(--radius-sm);
+  outline: none;
+  background: var(--color-ui-studio-surface);
+  box-shadow: var(--shadow-ui-studio-card);
+  color: var(--color-ui-studio-ink-2);
+  font-size: var(--text-ui-studio-small);
+  line-height: var(--spacing-xl);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transform: translateX(var(--st-x));
+  cursor: pointer;
+}
+
+.st-root .st-frame-name:hover {
+  color: var(--color-ui-studio-ink);
+}
+
+.st-root .st-frame-name:active {
+  background: var(--color-ui-studio-sunk);
+}

@@ -78,4 +78,9 @@ export const studioText = Object.freeze({
     order: '上下顺序', front: '移到最上', forward: '上移一层', backward: '下移一层', back: '移到最下', arrange: uiText.contextMenu.arrange,
     lock: '锁定', unlock: '解锁', copyImage: '复制为图片', copySvg: '复制为 SVG',
   }),
+  // What is said over an empty board, or one dragged out of view (#949).
+  hints: Object.freeze({
+    away: '这里没有内容', back: '回到内容', title: '从一张图开始', text: '把图片拖进来，或者选一种方式',
+    upload: '放图片', uploadNote: '拖进来，或从电脑选', library: '从结果库挑', libraryNote: '之前出过的图都在',
+  }),
 })

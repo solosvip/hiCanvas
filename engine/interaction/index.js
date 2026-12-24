@@ -400,6 +400,7 @@ export function createCanvasInteraction({
     getGenerationPanel() { assertActive(); return describeGenerationPanel(context) },
     setFilmOptions(options) { assertActive(); return setFilmOptions(context, options) },
     getSlidesShow(id) { assertActive(); return describeSlidesShow(context, id) },
+    getFrames() { assertActive(); return targets.frames() },
     editAiFrameSize(action) { assertActive(); return aiFrameSize.action(action) },
     // The chosen's styles, or with nothing chosen the next shape's (style-session.js); setNextStyles: the next shape's only (#435).
     setStyles(patch) { assertActive(); return styles.set(patch) },

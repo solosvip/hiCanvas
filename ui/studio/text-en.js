@@ -86,4 +86,8 @@ export const studioTextEn = Object.freeze({
     order: 'Order', front: 'Bring to Front', forward: 'Bring Forward', backward: 'Send Backward', back: 'Send to Back', arrange: uiTextEn.contextMenu.arrange,
     lock: 'Lock', unlock: 'Unlock', copyImage: 'Copy as Image', copySvg: 'Copy as SVG',
   }),
+  hints: Object.freeze({
+    away: 'Nothing here', back: 'Back to content', title: 'Start with a picture', text: 'Drag pictures in, or pick a way',
+    upload: 'Add pictures', uploadNote: 'Drag them in, or choose files', library: 'From the results', libraryNote: 'Every picture made before',
+  }),
 })
