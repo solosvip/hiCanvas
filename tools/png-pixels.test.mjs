@@ -115,7 +115,7 @@ test('和一个字节一个字节读出来的像素完全一样：五种过滤�
   }
 })
 
-test('一张 1280×800 的图，两种读法读出来一样（各用多少毫秒记在报告里）', t => {
+test('一张 1280×800 的图，两种读法读出来一样（各用多少毫秒记在报告里）', () => {
   const next = noise(2), width = 1280, height = 800
   const rows = Array.from({ length: height }, (_, y) => Array.from({ length: width * 4 }, (_, x) => (x % 4 === 3 ? 255 : (x + y) % 97 < 60 ? 240 : next())))
   const picture = png(width, height, 6, rows, [0, 1, 2, 3, 4])
@@ -126,6 +126,7 @@ test('一张 1280×800 的图，两种读法读出来一样（各用多少毫秒
   }
   const [now, fast] = timed(() => pngPixels(picture).data), [before, slow] = timed(() => byteByByte(picture, width, height, 4))
   assert.ok(now.equals(before))
-  t.diagnostic(`PNG 1280×800：一个字节一个字节 ${slow.toFixed(1)} 毫秒，现在 ${fast.toFixed(1)} 毫秒（五次的中间值）`)
+  // Printed, not a diagnostic: the runner's report keeps no diagnostics.
+  console.log(`PNG 1280×800：一个字节一个字节 ${slow.toFixed(1)} 毫秒，现在 ${fast.toFixed(1)} 毫秒（五次的中间值）`)
 })
 
