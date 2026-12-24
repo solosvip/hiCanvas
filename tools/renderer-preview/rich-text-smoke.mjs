@@ -34,8 +34,8 @@ export async function richTextSmoke(target, output, stage) {
   const metrics = deviceScaleFactor => contents.debugger.sendCommand('Emulation.setDeviceMetricsOverride',
     { width: 1280, height: 800, deviceScaleFactor, mobile: false })
   const result = { sheets: [], layouts: [] }
-  for (const [part, kinds] of richParts.entries()) {
-    if (!stage(`排版和编辑框 ${kinds.map(kind => kind.join(' ')).join('、')}`)) continue
+  for (const [part, kind] of richParts.entries()) {
+    if (!stage(`排版和编辑框 ${kind.join(' ')}`)) continue
     await open()
     let expected = 'null'
     // The whole corpus as Node lays it out, against the browser's: once is enough.

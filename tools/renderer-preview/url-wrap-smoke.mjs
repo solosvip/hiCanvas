@@ -11,8 +11,11 @@ const editingKeys = process.platform === 'linux'
   : { lineEnd: ['Right', ['meta']], lineStart: ['Left', ['meta']], all: ['A', ['meta']], undo: ['Z', ['meta']] }
 const WORDS = 'https://example.com/articles/canvas-guide 看完再说'
 
-// Three parts, each from a page of its own: all of them took 30 s in one (#918).
-export const urlWrapParts = Object.freeze({ lines: '逐份比行', caret: '光标、选中和复制', typing: '打字、撤销和组字' })
+// Each part from a page of its own: all of them took 30 s in one (#918). The line by line comparison is one part for
+// every kind of object the page's side has.
+const kinds = ['note', 'text', 'geo', 'arrow']
+export const urlWrapParts = Object.freeze({ ...Object.fromEntries(kinds.map(kind => [kind, `逐份比行 ${kind}`])),
+  caret: '光标、选中和复制', typing: '打字、撤销和组字' })
 
 export async function urlWrapSmoke(target, output, part) {
   const contents = target.webContents, report = {}
@@ -35,9 +38,9 @@ export async function urlWrapSmoke(target, output, part) {
     }
   }
 
-  if (part === 'lines') {
-    report.lines = await probe('probe.compareUrlLines()')
-    await writeFile(join(output, 'url-wrap.json'), JSON.stringify(report, null, 1))
+  if (kinds.includes(part)) {
+    report.lines = await probe(`probe.compareUrlLines(${json(part)})`)
+    await writeFile(join(output, `url-wrap-${part}.json`), JSON.stringify(report, null, 1))
     console.log(`URL_WRAP 网址 ${report.lines.total} 份，换行的 ${report.lines.wrapped} 份，和画板不同 ${report.lines.differing.length} 份`)
     check(report.lines.differing.length === 0, `编辑框和画板折行不同：${JSON.stringify(report.lines.differing.slice(0, 6))}`)
     return report
