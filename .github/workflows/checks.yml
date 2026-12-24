@@ -35,6 +35,10 @@ on:
         description: mac 走完后打开改造方案页拍下来（页压缩后的 base64，页本身不进 git）
         type: string
         default: ""
+      pictures_from:
+        description: try 写 page 时，从哪一轮 mac 走查取图，只开改造方案页
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -142,3 +146,33 @@ jobs:
         env:
           PLAN_PAGE: ${{ inputs.plan_page }}
       - *keep
+
+  page:
+    name: 改造方案页
+    if: contains(inputs.try, 'page')
+    runs-on: macos-26
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - *key
+      - *node
+      - *modules
+      - *install
+      - *chromium
+      - run: node tools/cloud-pingfang.mjs
+      - run: gh run download "$FROM" --repo "$GITHUB_REPOSITORY" -n mac -D .scratch/studio-walk
+        env:
+          FROM: ${{ inputs.pictures_from }}
+          GH_TOKEN: ${{ github.token }}
+      - run: node tools/studio-preview/walk/plan-page.mjs
+        env:
+          PLAN_PAGE: ${{ inputs.plan_page }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: page
+          path: .scratch/studio-walk/plan-page
+          include-hidden-files: true
+          retention-days: 5
