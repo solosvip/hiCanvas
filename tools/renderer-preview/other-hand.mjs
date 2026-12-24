@@ -30,6 +30,8 @@ export async function otherHand(window, gallery) {
       const saved = await api('/api/canvas/operations', { expectedRevision: (await api('/api/canvas')).revision, operations })
       await until(async () => await revision() === saved.revision, '别人的改动传到页面')
     },
-    look: camera => evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera(${JSON.stringify(camera)}); void 0`),
+    // The board from there, and drawn so: a picture taken of the page at once would show it as it was.
+    look: camera => evaluate(`window.__HICANVAS_RENDERER_PREVIEW__.resetCamera(${JSON.stringify(camera)})
+      new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))`),
   }
 }
