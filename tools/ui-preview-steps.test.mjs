@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { runInNewContext } from 'node:vm'
 import { centre, over, pointerSteps, reloaded, still, underPointer, workedOut } from './ui-preview/steps.mjs'
+import { withoutWaiting } from './virtual-time.mjs'
 
 // #471: the pointer and keys the interface scenarios share send what each of them sent before, and
 // wait as long after as the scenario says (its old readings were taken so).
@@ -85,7 +86,7 @@ const page = ({ frame = 16, hidden = false } = {}) => {
 }
 const pause = ms => new Promise(done => setTimeout(done, ms))
 
-test('等页面静下来：没有变化、没有在动的动画满一段时间才算；一直循环的动画不算；最多等到上限，超了就报错、说清在等什么', async () => {
+test('等页面静下来：没有变化、没有在动的动画满一段时间才算；一直循环的动画不算；最多等到上限，超了就报错、说清在等什么', t => withoutWaiting(t, async () => {
   let p = page()
   let begun = performance.now()
   await still(p.driver, { quiet: 60 })
@@ -116,9 +117,9 @@ test('等页面静下来：没有变化、没有在动的动画满一段时间�
     await assert.rejects(still(p.driver, { quiet: 60, most: 200 }), /等了 0\.2 秒页面还没停稳：<button save> 一直在变（class）/)
   } finally { clearInterval(busy) }
   assert.ok(performance.now() - begun < 400)
-})
+}))
 
-test('等页面静下来：之后还要画过一帧才算，这一帧里又变了就接着等；不画的页面最多多等半秒（#871）', async () => {
+test('等页面静下来：之后还要画过一帧才算，这一帧里又变了就接着等；不画的页面最多多等半秒（#871）', t => withoutWaiting(t, async () => {
   let p = page({ frame: 150 }), left = false
   setTimeout(() => { left = true }, 200)
   await still(p.driver, { quiet: 60 })
@@ -129,10 +130,10 @@ test('等页面静下来：之后还要画过一帧才算，这一帧里又变�
   await still(p.driver, { quiet: 60 })
   assert.ok(performance.now() - begun >= 180 && !p.watchers.length)
   await still(page({ frame: 0, hidden: true }).driver, { quiet: 60 })
-})
+}))
 
 // The board zooming: a step at each frame, put in the page a task later.
-test('等页面静下来：画板自己的动画两帧隔得再久，也等它走完才算（#871）', async () => {
+test('等页面静下来：画板自己的动画两帧隔得再久，也等它走完才算（#871）', t => withoutWaiting(t, async () => {
   const p = page({ frame: 90 }), zoom = [106, 160, 190, 200], shown = [100]
   const step = () => {
     const next = zoom.shift()
@@ -148,7 +149,7 @@ test('等页面静下来：画板自己的动画两帧隔得再久，也等它�
   stuck.requestAnimationFrame(() => { drawn = true; stuck.frame = 16 })
   await still(stuck.driver, { quiet: 60 })
   assert.ok(drawn, '卡了半秒多的那一帧也要等到')
-})
+}))
 
 // A page whose scroll goes so far at each tap, in turn, and the last of them ever after.
 function scrolling(...lengths) {

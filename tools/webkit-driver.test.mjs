@@ -45,7 +45,7 @@ test('驱动：鼠标、点、键照 Electron 版的调试命令发；框的会�
   const sent = [], page = { debugger: { sendCommand: async (method, params) => { sent.push([method, params]); return { ok: method } } } }
   let closed = false
   const driver = webKitDriver({ page, playwright: fakeFrames() }, { close: () => { closed = true } })
-  driver.wait = async () => {}
+  driver.rest = async () => {}
   await driver.mouse('mouseMoved', 1, 2)
   await driver.key('Escape', 'Escape', 8, { vk: 27 })
   assert.deepEqual(sent.splice(0), [
@@ -80,7 +80,7 @@ test('照录旧版读数时的按法（#716）：会打字的键只按不打字�
   const open = platform => {
     const driver = webKitDriver({ page, playwright: fakeFrames() }, { close: () => {}, asRecorded: true, platform,
       quiet: async (_playwright, key) => { quieted.push(key) } })
-    driver.wait = async () => {}
+    driver.rest = async () => {}
     return driver
   }
   const driver = open('darwin')
