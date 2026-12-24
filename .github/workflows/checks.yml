@@ -69,8 +69,13 @@ jobs:
     if: ${{ !inputs.try }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # The kit reads the pull request's description as it now is: answers added to it count when this machine alone is run again.
+    permissions:
+      contents: read
+      pull-requests: read
     env:
       HICANVAS_CHECK_BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+      GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
         with:

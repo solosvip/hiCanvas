@@ -1,6 +1,6 @@
 """读 scripts/guard/guard.json，并回答「这个路径算不算源码 / 界面文件 / 文档、要不要查」。
 
-行数、行宽、文档登记、提交前拷问都按这里分类，分类规则只写这一份，免得几处各认各的。
+行数、行宽、文档登记、开 PR 前拷问都按这里分类，分类规则只写这一份，免得几处各认各的。
 guard.json 读不了时直接报错、不退回默认值：配置坏了要让人看见，不能悄悄按另一套规则放行。
 """
 from __future__ import annotations
@@ -43,6 +43,7 @@ class GuardConfig:
                 raise ValueError(f'guard.json 的「{key}」要写成「说明 + 值」，值是{shape}')
             return item['值']
 
+        self.review_copies = optional('review_copies', '', str, '文件夹名').strip('/')
         self.commit_questions = [str(question) for question in optional('commit_questions', [], list, '一句一问的列表')]
         self.ui_paths = [str(entry) for entry in optional('ui_paths', [], list, '路径的列表')]
         self.ui_question = optional('ui_question', UI_QUESTION, str, '一句话')
