@@ -123,7 +123,8 @@ export function look() {
         unit = drawn.height / (icon.viewBox.baseVal?.height || drawn.height),
         top = drawn.top + (strokes.y - parseFloat(getComputedStyle(icon).strokeWidth) / 2) * unit,
         off = (top + words.bottom) / 2 - b.y
-      if (Math.abs(off) > 0.5) found.push(`图标和字合起来上下不居中 ${name(button)} 差 ${round(off)}`)
+      // The words are measured by their box, which reaches a pixel or so past their strokes.
+      if (Math.abs(off) > 1.25) found.push(`图标和字合起来上下不居中 ${name(button)} 差 ${round(off)}`)
     } else if (Math.abs(a.y - b.y) > 0.5) found.push(`图标上下不居中 ${name(button)} 差 ${round(a.y - b.y)}`)
     if (alone && Math.abs(a.x - b.x) > 0.5) found.push(`图标左右不居中 ${name(button)} 差 ${round(a.x - b.x)}`)
   }
