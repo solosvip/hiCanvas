@@ -71,6 +71,7 @@ export const contentTextEn = Object.freeze({
     videoUnreadable: 'A video in the film must be a file inside it or on this computer.',
     videoReadFailed: 'A video in the film couldn’t be read.',
     videoUndecodable: 'This browser can’t decode a video in the film.',
+    videoDecoderLost: 'A video in the film can’t be decoded right now. Try exporting again in a moment. If it keeps happening, use another video file.',
     videoFrameMissing: 'A video in the film has no frame at that time.',
     badStage: 'The film reported its export steps wrongly.',
     badAudioData: 'The film’s sound isn’t valid or is too large.',
