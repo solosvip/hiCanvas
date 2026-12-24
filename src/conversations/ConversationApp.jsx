@@ -9,7 +9,8 @@ import { markTheme } from '../new-editor/window-theme.js'
 import { askServiceIn } from '../service-language.js'
 
 // The board opens in hiCanvas's own editor (#587). What the address asks of this opening is read before
-// the board's address replaces the page's, which drops `?ui=` and `?lang=` (opening.js).
+// the board's address replaces the page's, which drops `?ui=` and `?lang=`; the studio interface alone is
+// kept for what this window opens next (opening.js).
 const NewEditor = lazy(() => import('../new-editor/NewEditor.jsx'))
 const windowStorage = () => { try { return window.sessionStorage } catch { return null } }
 const openWith = openingOptions({ search: window.location.search, storage: windowStorage() })
