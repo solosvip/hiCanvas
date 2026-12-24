@@ -10,8 +10,17 @@ export const videoState = (wc, id) => wc.executeJavaScript(`(() => { const v = d
   + 'seeking:v.seeking, ready:v.readyState, src:v.currentSrc.slice(0,100), box:{x:b.x,y:b.y,w:b.width,h:b.height}, fit:getComputedStyle(v).objectFit, '
   + 'buffered:Array.from({length:v.buffered.length},(_,i)=>[v.buffered.start(i),v.buffered.end(i)]) } })()')
 
+// How many pixels near the corner of a video have a colour of the synthetic grid, and whether they are enough.
+async function colours(wc, { x, y }) {
+  const bitmap = (await wc.capturePage({ x: Math.round(x + 8), y: Math.round(y + 8), width: 24, height: 24 })).toBitmap()
+  let coloured = 0
+  for (let i = 0; i < bitmap.length; i += 4) if (Math.max(...bitmap.subarray(i, i + 3)) - Math.min(...bitmap.subarray(i, i + 3)) > 60) coloured++
+  return { coloured, shown: coloured > bitmap.length / 16 }
+}
+
 // Each of the videos `ids`, paused, shows a frame of the synthetic colour grid: decoded and drawn,
-// not a blank, a black box or the background (#186). WebKit draws one only when asked (#661).
+// not a blank, a black box or the background (#186). WebKit draws one only when asked (#661), and it
+// comes to the screen a moment after the video says it has it (#944).
 export async function pausedFrames(wc, ids, label) {
   const end = Date.now() + 20000
   while (!(await Promise.all(ids.map(id => videoState(wc, id)))).every(v => v?.ready >= 2 && !v.seeking)) {
@@ -20,13 +29,12 @@ export async function pausedFrames(wc, ids, label) {
   }
   const frames = []
   for (const id of ids) {
-    const v = await videoState(wc, id), b = v.box
+    const v = await videoState(wc, id)
     check(v.paused, `${label}：视频自己播起来了（#186 存档的 playing/autoplay 不起播）`)
-    const bitmap = (await wc.capturePage({ x: Math.round(b.x + 8), y: Math.round(b.y + 8), width: 24, height: 24 })).toBitmap()
-    let coloured = 0
-    for (let i = 0; i < bitmap.length; i += 4) if (Math.max(...bitmap.subarray(i, i + 3)) - Math.min(...bitmap.subarray(i, i + 3)) > 60) coloured++
-    check(coloured > bitmap.length / 16, `${label}：${id} 暂停时没画出合成彩色格，是黑块、空白或背景（${coloured} 个有色像素）`)
-    frames.push({ id, ...v, colouredPixels: coloured })
+    let seen = await colours(wc, v.box)
+    for (const soon = Date.now() + 2000; !seen.shown && Date.now() < soon; seen = await colours(wc, v.box)) await delay(50)
+    check(seen.shown, `${label}：${id} 暂停时没画出合成彩色格，是黑块、空白或背景（${seen.coloured} 个有色像素）`)
+    frames.push({ id, ...v, colouredPixels: seen.coloured })
   }
   return frames
 }
