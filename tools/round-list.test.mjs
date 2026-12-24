@@ -25,7 +25,7 @@ async function cache(t, { loses = [] } = {}) {
         return say(200, JSON.stringify({ ok: true, signed_upload_url: `${self.url}files/${entries.get(key).file}?sig=write` }))
       }
       if (last === 'FinalizeCacheEntryUpload') {
-        entry.finished = files.get(entry.file).length === Number(size)
+        entry.finished = Buffer.byteLength(files.get(entry.file)) === Number(size)
         return say(200, JSON.stringify({ ok: entry.finished }))
       }
       assert.equal(last, 'GetCacheEntryDownloadURL')
