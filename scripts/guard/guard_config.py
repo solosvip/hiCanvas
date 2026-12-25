@@ -9,12 +9,22 @@ import fnmatch
 import json
 import re
 from pathlib import Path
-from typing import List, Optional
+from typing import List, NamedTuple, Optional
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_PATH = Path(__file__).resolve().parent / 'guard.json'
 # 改了界面文件时多问的那一句，项目没写 ui_question 时用它（设计提炼定的间距是 4 的倍数）
 UI_QUESTION = '有没有写死颜色或尺寸（应引用 DESIGN.md 的令牌）？间距是不是在 4px 网格上？'
+# script_checked 里「代替」能写的两问：通用第 4 问，和 ui_question
+BOUNDARIES, INTERFACE = '依赖方向', '界面'
+
+
+class ScriptChecked(NamedTuple):
+    """一件脚本已经查死、开 PR 前不再问 AI 的事（guard.json 的 script_checked）"""
+    what: str        # 查的是什么
+    where: str       # 哪个文件在查
+    instead_of: str  # 代替哪一问；空的是只登记给人看
+    only: List[str]  # 只管得到哪些路径；空的是全部
 
 
 class GuardConfig:
@@ -47,6 +57,7 @@ class GuardConfig:
         self.commit_questions = [str(question) for question in optional('commit_questions', [], list, '一句一问的列表')]
         self.ui_paths = [str(entry) for entry in optional('ui_paths', [], list, '路径的列表')]
         self.ui_question = optional('ui_question', UI_QUESTION, str, '一句话')
+        self.script_checked = [_script_checked(item) for item in optional('script_checked', [], list, '一件一条的列表')]
         self.test_dirs = [str(entry) for entry in optional('test_dirs', ['tests'], list, '目录的列表')]
         commands = optional('pre_commit_commands', [], list, '命令的列表')
         if not all(isinstance(command, list) and command and all(isinstance(word, str) for word in command) for command in commands):
@@ -82,6 +93,11 @@ class GuardConfig:
     def doc_registered(self, path: str) -> bool:
         return any(pattern.fullmatch(path) for pattern in self.doc_map)
 
+    def beyond_scripts(self, question: str, paths: List[str]) -> List[str]:
+        """这些改动里，代替那一问的脚本管不到的。一个都没有，那一问就不用问"""
+        scopes = [entry.only for entry in self.script_checked if entry.instead_of == question]
+        return [path for path in paths if not any(not only or _listed(path, only) for only in scopes)]
+
 
 def _listed(path: str, entries: List[str]) -> bool:
     """路径在不在清单里：以 / 结尾的是整个目录，否则是单个文件或通配（* 可以跨目录）"""
@@ -92,6 +108,13 @@ def _listed(path: str, entries: List[str]) -> bool:
         elif path == entry or fnmatch.fnmatchcase(path, entry):
             return True
     return False
+
+
+def _script_checked(item) -> ScriptChecked:
+    fits = isinstance(item, dict) and item.get('事') and item.get('查它的') and isinstance(item.get('只管', []), list)
+    if not fits or item.get('代替', '') not in ('', BOUNDARIES, INTERFACE):
+        raise ValueError(f'guard.json 的「script_checked」每条要写「事」和「查它的」；「代替」只能写 {BOUNDARIES} 或 {INTERFACE}；「只管」是路径的列表')
+    return ScriptChecked(str(item['事']), str(item['查它的']), item.get('代替', ''), [str(entry) for entry in item.get('只管', [])])
 
 
 def _suffix(path: str) -> str:

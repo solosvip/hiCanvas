@@ -1,7 +1,7 @@
 """开 PR 前拷问的规则本体 pr_review.py，和 GitHub 上那道关（检查入口里的「开 PR 前拷问」一项）。
 
 防的问题：答得敷衍也算数（只答「没有」、几条写成一样、照抄问题、漏掉一半文件）；回答把本机路径、密钥带进别人看得到的 PR 说明；
-把 main 上别人的改动也算到这个 PR 头上；说明补好了、重跑还照旧的判。
+把 main 上别人的改动也算到这个 PR 头上；说明补好了、重跑还照旧的判；脚本查得出的还拿去问 AI，或者脚本管不到的反倒没人问了。
 """
 import json
 import os
@@ -10,12 +10,22 @@ import sys
 import unittest
 from pathlib import Path
 
+import guard_config
 import pr_review
 from pr_review import PRIVACY, Brought
 
-from .helpers import KIT_ROOT, TempRepo, answered, fixed_guard_config, make_temp_dir, run
+from .helpers import KIT_ROOT, TempRepo, answered, fixed_guard_config, fixed_guard_raw, make_temp_dir, run
 
 CONFIG = fixed_guard_config()
+
+
+def with_scripts(*entries):
+    """测试用的配置，另登记几件脚本已经查死的事"""
+    return guard_config.from_dict({**fixed_guard_raw(), 'script_checked': {'说明': '测试用', '值': list(entries)}})
+
+
+def ask(*questions):
+    return dict(enumerate(questions, start=1))
 
 
 def lacking_numbers(text, pr):
@@ -23,7 +33,7 @@ def lacking_numbers(text, pr):
 
 
 class AnswersTest(unittest.TestCase):
-    pr = Brought(['src/pay.py', 'src/pay_test.py'], ['src/pay.py：1 → 2 行', 'src/pay_test.py：1 → 2 行'], ['各管什么？', '变长了吗？', PRIVACY])
+    pr = Brought(['src/pay.py', 'src/pay_test.py'], ['src/pay.py：1 → 2 行', 'src/pay_test.py：1 → 2 行'], ask('各管什么？', '变长了吗？', PRIVACY))
 
     def lacking(self, **changed):
         return dict(pr_review.lacking(answered(self.pr, {int(key[1:]): words for key, words in changed.items()}), self.pr))
@@ -60,9 +70,9 @@ class AnswersTest(unittest.TestCase):
 
     def test_many_files_may_be_named_by_folder(self):
         code = [f'web/page/part{i}.py' for i in range(pr_review.NAME_EACH_UP_TO + 1)]
-        many = Brought(code, code, ['各管什么？'])
+        many = Brought(code, code, ask('各管什么？'))
         self.assertEqual(lacking_numbers(answered(many, {1: 'page 里是页面的各个部分，一个文件一块'}), many), [])
-        few = Brought(code[:-1], code[:-1], ['各管什么？'])
+        few = Brought(code[:-1], code[:-1], ask('各管什么？'))
         self.assertEqual(lacking_numbers(answered(few, {1: 'page 里是页面的各个部分，一个文件一块'}), few), [1], '文件不多就要一个个说')
 
 
@@ -85,14 +95,14 @@ class BroughtTest(RepoCase):
         return pr_review.brought(self.repo.dir, 'main', head, CONFIG)
 
     def test_whole_branch_is_one_piece(self):
-        self.assertEqual(self.brought().asked, [], '什么都没改，没什么好问的')
+        self.assertEqual(self.brought().asked, {}, '什么都没改，没什么好问的')
         self.commit(**{'src/a.py': 110})
         self.repo.git('mv', 'src/old.py', 'src/new.py')
         self.commit(**{'src/a.py': 120, 'src/b.py': 7, 'README.md': 9})
         pr = self.brought()
         self.assertEqual(pr.lines, ['src/a.py：100 → 120 行', 'src/b.py（新文件）：7 行', 'src/new.py（由 src/old.py 改名）：40 → 40 行'],
                          '几次提交合起来算一次，只列代码')
-        self.assertEqual(pr.asked, pr_review.questions(CONFIG, touches_ui=False))
+        self.assertEqual(list(pr.asked), [1, 3, 4, 5, 6])
         self.repo.git('switch', '-q', 'main')
         self.assertEqual(self.brought('feat/x'), pr, '人在别的分支上，也问得出这条分支')
 
@@ -107,12 +117,48 @@ class BroughtTest(RepoCase):
 
     def test_what_is_asked_depends_on_what_changed(self):
         self.commit(**{'README.md': 9})
-        self.assertEqual(self.brought().asked, [PRIVACY], '没动代码只问一条')
+        self.assertEqual(self.brought().asked, {1: PRIVACY}, '没动代码只问一条')
         self.repo.git('rm', '-q', 'src/old.py')
         self.commit()
-        self.assertEqual(self.brought().asked, [PRIVACY], '只是删掉代码，没有要说职责的文件')
+        self.assertEqual(self.brought().asked, {1: PRIVACY}, '只是删掉代码，没有要说职责的文件')
         self.commit(**{'web/page.css': 5})
-        self.assertEqual(self.brought().asked[-1], CONFIG.ui_question, '改了界面多一问')
+        self.assertEqual(self.brought().asked[7], CONFIG.ui_question, '改了界面多一问')
+
+    def test_length_is_asked_only_when_a_file_just_grew_past_the_soft_line(self):
+        for before, after, asked, case in [(499, 500, False, '没过线'), (500, 501, True, '刚过线'), (None, 501, True, '新文件一来就过线'),
+                                           (600, 590, False, '早就过线的只许变短，检查入口在查')]:
+            with self.subTest(case):
+                self.repo.git('switch', '-q', 'main')
+                if before:
+                    self.commit(**{'src/a.py': before})
+                self.repo.git('switch', '-q', '-C', 'feat/x')
+                self.commit(**{'src/a.py' if before else 'src/fresh.py': after})
+                self.assertEqual(2 in self.brought().asked, asked)
+
+    def test_what_scripts_settle_is_not_asked(self):
+        boundaries = {'事': '越过入口引用', '查它的': 'web/rules.cjs', '代替': '依赖方向', '只管': ['web/']}
+        styles = {'事': '写死的颜色', '查它的': 'tools/styles.py', '代替': '界面', '只管': ['web/']}
+        config = with_scripts(boundaries, styles, {'事': '禁用的依赖', '查它的': 'tools/deps.py'})
+        self.commit(**{'web/page.css': 5, 'web/page.js': 5})
+        pr = pr_review.brought(self.repo.dir, 'main', 'HEAD', config)
+        self.assertEqual(list(pr.asked), [1, 3, 5, 6], '改动全在脚本管得到的地方；跳过的题号空着，别的题号不跟着变')
+        self.assertEqual(pr.asked[6], PRIVACY)
+        said = '\n'.join(pr_review.ask_text(pr))
+        for words in ['越过入口引用（web/）', 'tools/styles.py', '禁用的依赖', '跳过的题号']:
+            self.assertIn(words, said, '要看得见哪些事是谁在查')
+        self.commit(**{'src/new.py': 5})
+        self.assertEqual(list(pr_review.brought(self.repo.dir, 'main', 'HEAD', config).asked), [1, 3, 4, 5, 6], '有代码落在外面，那一问照样问')
+        self.commit(**{'app/page.css': 5})
+        self.assertEqual(list(pr_review.brought(self.repo.dir, 'main', 'HEAD', config).asked), [1, 3, 4, 5, 6, 7], '有界面落在外面也一样')
+        everywhere = with_scripts({key: words for key, words in boundaries.items() if key != '只管'})
+        self.assertNotIn(4, pr_review.brought(self.repo.dir, 'main', 'HEAD', everywhere).asked, '没写只管哪里，就是全管')
+        no_ui = guard_config.from_dict({**fixed_guard_raw(), 'ui_question': {'说明': '测试用', '值': ''}})
+        self.assertNotIn(7, pr_review.brought(self.repo.dir, 'main', 'HEAD', no_ui).asked, '界面那一问写成空的，就不问')
+
+    def test_what_scripts_settle_has_to_be_registered_properly(self):
+        for wrong in ['一句话', {'事': '写死的颜色'}, {'查它的': 'tools/x.py'}, {'事': 'x', '查它的': 'y', '代替': '职责'}, {'事': 'x', '查它的': 'y', '只管': 'web/'}]:
+            with self.subTest(wrong), self.assertRaisesRegex(ValueError, 'script_checked'):
+                with_scripts(wrong)
 
     def test_command_line(self):
         self.commit(**{'src/a.py': 110})
@@ -125,6 +171,10 @@ class BroughtTest(RepoCase):
         for text, code in [('## 做了什么\n', 1), (answered(self.brought()), 0)]:
             Path(body).write_text(text, encoding='utf-8')
             self.assertEqual(self.repo.run([*script, body]).returncode, code, text)
+        Path(body).write_text(answered(self.brought(), {2: '照旧题号写的，这次没问这一条', 9: '以前有的一问，现在没有了'}), encoding='utf-8')
+        checked = self.repo.run([*script, body])
+        self.assertEqual(checked.returncode, 1, '凭记忆照旧题号写，会答非所问')
+        self.assertIn('第 2、9 条', checked.stdout)
 
 
 class OnGitHubTest(RepoCase):
@@ -172,6 +222,21 @@ class OnGitHubTest(RepoCase):
 
     def test_only_asked_of_pull_requests(self):
         self.assertIn('跳过', self.check(GITHUB_EVENT_NAME='push'))
+
+    def test_a_check_that_stands_in_for_a_question_must_still_be_there(self):
+        guard_json = Path(self.repo.dir, 'scripts/guard/guard.json')
+        raw = {**fixed_guard_raw(), 'script_checked': {'说明': '测试用', '值': [{'事': '越过入口引用', '查它的': 'web/rules.cjs', '代替': '依赖方向'}]}}
+        guard_json.write_text(json.dumps(raw, ensure_ascii=False), encoding='utf-8')
+        for said in [self.check(GITHUB_EVENT_NAME='push'), self.check()]:
+            self.assertTrue(said.startswith('✗'), said)
+            self.assertIn('越过入口引用', said)
+            self.assertIn('web/rules.cjs', said)
+        self.repo.write('web/rules.cjs', 3)
+        self.assertTrue(self.check(GITHUB_EVENT_NAME='push').startswith('✓'))
+
+    def test_old_answers_still_count_when_fewer_questions_are_asked(self):
+        self.live.write_text(json.dumps({'body': answered(self.pr, {2: '照旧题号写的，这次没问这一条'})}), encoding='utf-8')
+        self.assertTrue(self.check().startswith('✓'), '题目变少以前开的 PR，不会因此变红')
 
 
 if __name__ == '__main__':

@@ -11,6 +11,9 @@
 怎么算答全：每问单独一行「### 题号」开头，答在它下面；每条要有实在的字，不能几条写成一样，不能带出本机路径和密钥
 （PR 说明别人看得到）；第 1 问要点到每个改动的代码文件。没动代码的 PR（文档、工单、图片）只问有没有写进不该公开的东西。
 
+哪些不问：脚本百分百判得出的。没有文件刚过「只许变短线」的，不问行数；guard.json 的 script_checked 登记了有检查代替的，
+改动都落在它管得到的地方就不问。剩下的一字不改照样问；判不准的不靠脚本猜。不问的那几问题号空着，别的题号不跟着变。
+
 为什么要它：行数检查只守得住底线，一个 300 行的文件管了三件事它看不出来；
 而「改完自己检查一下」这种靠 AI 自觉的环节，实测都会衰减到 0——所以由机器在合进 main 之前问一遍。
 """
@@ -26,7 +29,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # 用 python3 -I
 
 import guard_config  # noqa: E402
 from commit_rules import SECRET_PATTERNS  # noqa: E402
-from file_lines import collect_changes, describe_change  # noqa: E402
+from file_lines import Change, collect_changes, describe_change  # noqa: E402
+from guard_config import BOUNDARIES, INTERFACE  # noqa: E402
 from guard_git import has_commit, parse_name_status, run_git, toplevel, try_git  # noqa: E402
 
 COMMAND = 'python3 scripts/guard/pr_review.py'
@@ -47,7 +51,8 @@ class Brought(NamedTuple):
     """一个 PR 要带进 main 的东西"""
     code: List[str]    # 改了哪些代码文件（删掉的不算）
     lines: List[str]   # 给人看的，一个文件一行：「src/a.py：100 → 120 行」
-    asked: List[str]   # 要答哪几问；什么都没改就是空的
+    asked: Dict[int, str]      # 要答哪几问：题号 → 问题；什么都没改就是空的
+    by_script: List[str] = []  # 脚本已经在查、不用答的，给人看
 
 
 # ── 改了什么、问什么 ──
@@ -56,24 +61,35 @@ def brought(workdir: str, base: str, head: str, config) -> Brought:
     """从分叉的地方到 head 改了什么。分支上合并过 main 也不要紧，别人的改动不算进来"""
     fork = run_git(workdir, ['merge-base', base, head]).strip()
     entries = parse_name_status(run_git(workdir, ['diff', '--name-status', '-z', '-M', '--no-ext-diff', fork, head]))
-    touches_ui = any(entry['status'] != 'D' and config.is_ui(entry['path']) for entry in entries)
+    interface = [entry['path'] for entry in entries if entry['status'] != 'D' and config.is_ui(entry['path'])]
     changes = collect_changes(workdir, base=fork, commit=head, config=config)
-    asked = questions(config, touches_ui) if changes else [PRIVACY] if entries else []
-    return Brought([change.path for change in changes], [describe_change(change) for change in changes], asked)
+    if not changes:
+        return Brought([], [], {1: PRIVACY} if entries else {})
+    return Brought([change.path for change in changes], [describe_change(change) for change in changes],
+                   questions(config, changes, interface), settled_by_scripts(config))
 
 
-def questions(config, touches_ui: bool) -> List[str]:
-    """通用几问，接着是本项目自己的（guard.json 的 commit_questions），改了界面再多一问"""
-    return [
-        '逐个列出改动的代码文件，每个用一句话说它管什么事。有没有一个文件在干几件不搭界的事？一句话说不清、要用「和」连起两件事的，就该拆。',
-        f'哪些文件超过 {config.shrink_only_from} 行，或者比原来更长了？为什么不拆？',
-        '这次新写的逻辑，项目里原来有没有类似的实现？你搜了哪些关键词？',
-        '有没有直接引用别的模块内部的文件，或者让底层模块反过来依赖上层？',
-        '新功能和修的 bug，各对应哪一条测试？没有测试的，说明为什么。',
-        PRIVACY,
-        *config.commit_questions,
-        *([config.ui_question] if touches_ui else []),
+def questions(config, changes: List[Change], interface: List[str]) -> Dict[int, str]:
+    """通用几问，接着是本项目自己的（guard.json 的 commit_questions），改了界面再多一问。每问后面写着什么时候才问"""
+    soft = config.shrink_only_from
+    every = [
+        ('逐个列出改动的代码文件，每个用一句话说它管什么事。有没有一个文件在干几件不搭界的事？一句话说不清、要用「和」连起两件事的，就该拆。', True),
+        # 早就过线的不问：检查入口只许它变短
+        (f'哪些文件超过 {soft} 行，或者比原来更长了？为什么不拆？', any((change.before or 0) <= soft < change.after for change in changes)),
+        ('这次新写的逻辑，项目里原来有没有类似的实现？你搜了哪些关键词？', True),
+        ('有没有直接引用别的模块内部的文件，或者让底层模块反过来依赖上层？', config.beyond_scripts(BOUNDARIES, [change.path for change in changes])),
+        ('新功能和修的 bug，各对应哪一条测试？没有测试的，说明为什么。', True),
+        (PRIVACY, True),
+        *((question, True) for question in config.commit_questions),
+        (config.ui_question, config.ui_question and config.beyond_scripts(INTERFACE, interface)),
     ]
+    return {number: question for number, (question, needed) in enumerate(every, start=1) if needed}
+
+
+def settled_by_scripts(config) -> List[str]:
+    """哪些事是哪个脚本在查，一件一行"""
+    length = f'超过 {config.shrink_only_from} 行的文件只许变短，超过 {config.line_limit} 行一律不行 ← scripts/guard/file_lines.py'
+    return [length, *(f'{entry.what}{"（" + "、".join(entry.only) + "）" if entry.only else ""} ← {entry.where}' for entry in config.script_checked)]
 
 
 def main_of(workdir: str, name: str = MAIN) -> Optional[str]:
@@ -83,7 +99,7 @@ def main_of(workdir: str, name: str = MAIN) -> Optional[str]:
 
 # ── 答了没有 ──
 
-def read_answers(text: str, asked: List[str]) -> Dict[int, str]:
+def read_answers(text: str, asked: Dict[int, str]) -> Dict[int, str]:
     """「拷问」一节里，「### 题号」一行起一条，写在它下面的才是回答；照抄下来的问题不算"""
     answers: Dict[int, str] = {}
     inside, current = False, 0
@@ -96,7 +112,7 @@ def read_answers(text: str, asked: List[str]) -> Dict[int, str]:
         elif _NEXT_SECTION.match(line):
             inside = False
         elif inside:
-            for question in asked:
+            for question in asked.values():
                 line = line.replace(question, '')
             answers[current] = answers.get(current, '') + line + '\n'
     return answers
@@ -107,7 +123,7 @@ def lacking(text: str, pr: Brought) -> List[Tuple[int, str]]:
     answers = read_answers(text, pr.asked)
     out: List[Tuple[int, str]] = []
     seen: Dict[str, int] = {}
-    for number in range(1, len(pr.asked) + 1):
+    for number in pr.asked:
         answer = answers.get(number, '')
         words = re.sub(r'[\W_]+', '', _NOT_ANSWER.sub('', answer))
         missed = unnamed(pr.code, answer) if number == 1 else []
@@ -122,6 +138,11 @@ def lacking(text: str, pr: Brought) -> List[Tuple[int, str]]:
             out.append((number, '回答里带着本机的完整路径或密钥，PR 说明别人看得到，换个说法'))
         seen.setdefault(words, number)
     return out
+
+
+def not_asked(text: str, pr: Brought) -> List[int]:
+    """写了、这次却没问的题号：多半是凭记忆照旧题目写的，题目换过就会答非所问"""
+    return [number for number in read_answers(text, pr.asked) if number and number not in pr.asked]
 
 
 def unnamed(code: List[str], answer: str) -> List[str]:
@@ -139,11 +160,12 @@ def ask_text(pr: Brought) -> List[str]:
     """这个 PR 改了什么、要答哪几问、怎么写"""
     more = [f'  ……还有 {len(pr.lines) - SHOWN_FILES} 个'] if len(pr.lines) > SHOWN_FILES else []
     changed = ['这个 PR 要带进 main 的代码（改前 → 改后）：', *(f'  {line}' for line in pr.lines[:SHOWN_FILES]), *more] if pr.code else ['这个 PR 没动代码。']
-    return [*changed, '', '请对着全部改动逐条回答：', *(f'{number}. {question}' for number, question in enumerate(pr.asked, start=1)), '', *how_to_write(pr)]
+    checked = ['', '脚本已经在查，跳过的题号不用答：', *(f'  {line}' for line in pr.by_script)] if pr.by_script else []
+    return [*changed, '', '请对着全部改动逐条回答：', *(f'{number}. {question}' for number, question in pr.asked.items()), *checked, '', *how_to_write(pr)]
 
 
 def lacking_text(missing: List[Tuple[int, str]], pr: Brought) -> List[str]:
-    return ['还差：', *(f'{number}. {pr.asked[number - 1]}\n   ← {why}' for number, why in missing)]
+    return ['还差：', *(f'{number}. {pr.asked[number]}\n   ← {why}' for number, why in missing)]
 
 
 def how_to_write(pr: Brought) -> List[str]:
@@ -209,9 +231,15 @@ def main(argv: List[str]) -> int:
         print('\n'.join(ask_text(pr)))
         return 0
     with open(args.body, encoding='utf-8') as handle:
-        missing = lacking(handle.read(), pr)
-    print('\n'.join(lacking_text(missing, pr)) if missing else '拷问都答全了')
-    return 1 if missing else 0
+        text = handle.read()
+    missing, extra = lacking(text, pr), not_asked(text, pr)
+    if missing:
+        print('\n'.join(lacking_text(missing, pr)))
+    if extra:
+        print(f'第 {"、".join(map(str, extra))} 条这次没问。题目跟着改动出，可能换过：不带文件再跑一遍看题，对一对每条答的是不是它，没问的删掉')
+    if not missing and not extra:
+        print('拷问都答全了')
+    return 1 if missing or extra else 0
 
 
 if __name__ == '__main__':

@@ -147,6 +147,10 @@ def check_lock_contract():
 
 def check_pr_review(config):
     """PR 说明里的「拷问」没答全就不通过。开 PR 的命令写在脚本里、别家 AI 开的，会话钩子看不见，靠这里守住"""
+    gone = [f'guard.json 的 script_checked 写着「{entry.what}」由 {entry.where} 在查，这个文件不在了：把检查补回来，或者删掉这一条、把那一问加回去'
+            for entry in config.script_checked if not (ROOT / entry.where).is_file()]
+    if gone:
+        return gone, []
     event = pr_review.pull_request_event()
     if event is None:
         return [], ['不是 GitHub 在查 PR，跳过']

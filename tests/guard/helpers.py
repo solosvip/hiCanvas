@@ -156,7 +156,7 @@ def bash(command):
 
 def answered(pr, changed=None):
     """PR 说明里折起来的那一节「拷问」，每一问都答上；changed（题号 → 回答，None 是不写）换掉其中几条"""
-    answers = {number: f'第 {number} 问的回答：查过了，具体情况写在这里' for number in range(1, len(pr.asked) + 1)}
+    answers = {number: f'第 {number} 问的回答：查过了，具体情况写在这里' for number in pr.asked}
     if pr.code:
         answers[1] = '改动的文件：' + '、'.join(pr.code)
     answers.update(changed or {})

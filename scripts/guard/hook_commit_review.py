@@ -134,7 +134,7 @@ def keep(workdir: str, config, title: str, head: str, pr: Brought, text: str) ->
     answers = read_answers(text, pr.asked)
     body = [f'# {title}', '', f'{now:%Y-%m-%d %H:%M} 开 PR，{where}，在 {os.path.basename(workdir)} 里开的。', '']
     body += [f'- {line}' for line in pr.lines]
-    for number, question in enumerate(pr.asked, start=1):
+    for number, question in pr.asked.items():
         body += ['', f'## {number}. {question}', '', answers[number].strip()]
     name = f'{now:%H%M} ' + ' '.join(re.sub(r'[\\/:*?"<>|\x00-\x1f]', ' ', title).split())[:50]
     for root in (main_root(workdir), workdir):  # 关在沙箱里的 AI 写不进主目录，那就收在它自己的工作区
