@@ -300,6 +300,7 @@ export const engineTextEn = Object.freeze({
   }),
   layer: Object.freeze({
     name: 'A name must be text.',
+    hidden: 'Hiding or showing needs true or false.',
   }),
   // A batch of board operations (execute.js, commands/).
   command: Object.freeze({

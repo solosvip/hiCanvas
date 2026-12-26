@@ -317,6 +317,7 @@ export const engineText = Object.freeze({
   // 图层列表要改的东西：名字、隐藏（#979）。
   layer: Object.freeze({
     name: '名字需要是文字。',
+    hidden: '隐藏或显示需要布尔值。',
   }),
   // A batch of board operations (execute.js, commands/).
   command: Object.freeze({

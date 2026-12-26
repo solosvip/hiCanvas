@@ -162,3 +162,26 @@ test('改名：画框写 props.name，别的写 meta.hicanvasName，空串等于
     assert.deepEqual(f.current(), before)
   } finally { f.close() }
 })
+
+test('隐藏与显示：隐藏记 opacity 0 和原值，显示还回原值并清掉 meta，一步撤销', async () => {
+  const f = await creationFixture({ commands: [
+    geo('A', 100, 100),
+    { type: 'update', id: 'shape:A', changes: { opacity: 0.4 } },
+  ] })
+  try {
+    const before = structuredClone(f.current())
+    await f.interaction.setHidden('shape:A', true)
+    assert.equal(f.current().store['shape:A'].opacity, 0)
+    assert.equal(f.current().store['shape:A'].meta.hicanvasOpacity, 0.4)
+    assert.equal(row(f, 'shape:A').hidden, true)
+    await f.interaction.setHidden('shape:A', true)
+    assert.equal(f.current().store['shape:A'].meta.hicanvasOpacity, 0.4, '已经隐藏的不把原值改成 0')
+    await f.interaction.setHidden('shape:A', false)
+    assert.equal(f.current().store['shape:A'].opacity, 0.4)
+    assert.equal(Object.hasOwn(f.current().store['shape:A'].meta, 'hicanvasOpacity'), false)
+    assert.equal(row(f, 'shape:A').hidden, false)
+    await f.session.undo(); assert.equal(f.current().store['shape:A'].opacity, 0)
+    await f.session.undo(); assert.equal(f.current().store['shape:A'].opacity, 0.4)
+    assert.deepEqual(f.current(), before)
+  } finally { f.close() }
+})
