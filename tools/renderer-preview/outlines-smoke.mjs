@@ -1,4 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises'
+import { boardAtRest } from './camera-layout-guard.mjs'
 import { BOARD, createOutlinesProbe, here, LINE, LINE_AND_BOX, SHARED } from './outlines-probe.mjs'
 
 const CORNERS = here([139, 139, 139, 139], [102, 102, 102, 102]), BLUE = [49, 130, 237]
@@ -20,7 +21,9 @@ export async function outlinesSmoke(target, output, stage) {
     for (const theme of ['light', 'dark']) {
       if (!stage(`外框 ${theme}`)) continue
       await load('board', theme); await blank(`${theme} 什么都没选`)
-      // The first line there ever was may come up while the board moves.
+      // The first line there ever was may come up while the board moves. What loading the board still lays out
+      // late is not the line's (#976).
+      await boardAtRest(async () => (await metric()).LayoutCount)
       const still = (await metric()).LayoutCount; await move(...RECT); results.layouts = (await metric()).LayoutCount - still; check(results.layouts === 0, `${theme} 第一次画线引起 ${results.layouts} 次排版`); equal((await state()).hoveredId, 'shape:rect', `${theme} 悬停`)
       await box([120, 120, 160, 100], LINE, `${theme} 悬停方框`)
       near(await alphas([[119, 119], [280, 119], [119, 220], [280, 220]]), CORNERS, `${theme} 圆角`)

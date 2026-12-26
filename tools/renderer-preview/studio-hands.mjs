@@ -8,7 +8,13 @@ export function hands(it) {
   const attribute = (selector, name) => it.run(`document.querySelector(${JSON.stringify(selector)})?.getAttribute(${JSON.stringify(name)}) ?? null`)
   const key = (keyCode, modifiers = []) => { for (const type of ['keyDown', 'keyUp']) it.page.sendInputEvent({ type, keyCode, modifiers }) }
   const there = (selector, n = 1) => it.until(() => it.count(selector), count => count === n, `${selector} ${n} 个`)
-  const click = async selector => { await there(selector); it.press(await it.centre(selector)); await it.settle() }
+  // Pressed once it stands still: the bar over what is chosen follows an undo a moment later, and a press at where it was
+  // lands on the bare board (#976).
+  const click = async selector => {
+    await there(selector)
+    it.press(await it.steady(() => it.centre(selector), `${selector} 停稳`))
+    await it.settle()
+  }
   const move = ([x, y]) => it.page.sendInputEvent({ type: 'mouseMove', x, y })
   const taken = id => it.until(() => attribute(tool(id), 'aria-pressed'), value => value === 'true', `拿起 ${id}`)
   // What more a group has comes up while it is pointed at: the pointer goes elsewhere first, so that it arrives.
