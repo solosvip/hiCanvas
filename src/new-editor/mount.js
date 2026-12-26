@@ -109,6 +109,8 @@ export async function mountNewEditor(host, {
     const interaction = createCanvasInteraction({
       session, camera, pageId, toolIds: Object.keys(canvasToolRegistry), boardId, reduceMotion, measureFrameTitle, clipboard: clipboard.port, bookmarkMetadata,
       handleMetrics: canvasHandleMetrics, viewport: { w: canvas.clientWidth, h: canvas.clientHeight },
+      // The studio interface lets a plain press choose what is locked (#981); the default and minimal do not.
+      selectLocked: Boolean(mountStudio) && !minimalUi,
       theme: { preference: 'system', system: system() }, openLink,
       onRequestFocus: target => { if (target === 'canvas') canvas.focus({ preventScroll: true }) },
       chooseMedia: point => media?.choose(point), output: output.port, flatten,
