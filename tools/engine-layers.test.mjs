@@ -90,7 +90,6 @@ test('图层列表：幻灯片里的页按页序排，第一页在最上面', as
   } finally { f.close() }
 })
 
-
 test('图层列表：拖动位置和改样式还给同一个数组，锁、透明度、名字、文字、链接、素材、增删才重算', async () => {
   const doc = text => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
   const f = await creationFixture({ commands: [
@@ -287,5 +286,42 @@ test('换位置：幻灯片里挪页改左右位置、页序跟着变，一步�
     assert.deepEqual(ids(f.interaction.getLayers()), ['shape:deck', 'shape:p3', 'shape:p2', 'shape:p1'])
     await f.session.undo(); await f.session.undo()
     assert.deepEqual(f.current(), before)
+  } finally { f.close() }
+})
+
+test('按列表选中：框里组里、锁住显示着的都能选；看不见才挪画面，最多放大到 120%，四边留白', async () => {
+  const f = await creationFixture({ reduceMotion: true, commands: [
+    frame('F', 100, 100, 300, 200),
+    { type: 'create_shape', id: 'shape:C', shapeType: 'geo', parentId: 'shape:F', x: 30, y: 40, props: { w: 60, h: 40 } },
+    geo('G1', 500, 100), geo('G2', 600, 100),
+    { type: 'group_shapes', ids: ['shape:G1', 'shape:G2'], groupId: 'shape:GRP' },
+    geo('L', 500, 300), { type: 'toggle_lock', ids: ['shape:L'] },
+    geo('H', 5000, 3000), { type: 'set_shapes_hidden', ids: ['shape:H'], hidden: true },
+  ] })
+  try {
+    const start = { ...f.state().camera }
+    assert.deepEqual(start, { x: 0, y: 0, z: 1 })
+    assert.equal(f.interaction.selectLayers(['shape:C']), true)
+    assert.deepEqual(f.state().selectedIds, ['shape:C'], '框里的能选')
+    assert.deepEqual(f.state().camera, start, '看得见就不挪')
+    assert.equal(f.interaction.selectLayers(['shape:G1']), true)
+    assert.deepEqual(f.state().selectedIds, ['shape:G1'], '组里的能选')
+    assert.deepEqual(f.state().camera, start)
+    assert.equal(f.interaction.selectLayers(['shape:L']), true)
+    assert.deepEqual(f.state().selectedIds, ['shape:L'], '锁住且显示着的能选')
+    assert.equal(f.state().selectionLocked, true)
+    assert.deepEqual(f.state().camera, start)
+    assert.equal(f.interaction.selectLayers(['shape:H']), false)
+    assert.deepEqual(f.state().selectedIds, ['shape:L'], '隐藏的不选，原来的选择不变')
+    const { camera, viewport } = f.state()
+    assert.equal(camera.z, 1.2, '最多放大到 120%')
+    assert.notDeepEqual(camera, start)
+    const left = (5000 + camera.x) * camera.z, top = (3000 + camera.y) * camera.z
+    const w = 80 * camera.z, h = 60 * camera.z
+    near(left, 592, '左边留白'); near(top, 352, '上边留白')
+    assert.ok(left >= 48 - 1e-6 && top >= 72 - 1e-6)
+    assert.ok(left + w <= viewport.w - 48 + 1e-6 && top + h <= viewport.h - 96 + 1e-6)
+    f.interaction.select('all')
+    assert.deepEqual([...f.state().selectedIds].sort(), ['shape:F', 'shape:GRP'], '全选不算隐藏的和锁住的')
   } finally { f.close() }
 })

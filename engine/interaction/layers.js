@@ -3,6 +3,7 @@ import { isEqual } from '@tldraw/utils'
 import { getSlidesPages, isSlidesContainer, isSlidesPage } from '../slides-layout.js'
 import { isGeneratedHtmlEmbed } from '../generated-html.js'
 import { linkedWords, richTextWords } from './shape-words.js'
+import { createLayerSelection } from './layer-selection.js'
 import { createLayerEditing } from './layer-editing.js'
 
 const nameLimit = 40
@@ -115,13 +116,14 @@ export function createLayers(context) {
     cached = buildRows(session.store)
     version.set(version.get() + 1)
   }
-  return { get, apply, ...createLayerEditing(context) }
+  return { get, apply, ...createLayerSelection(context), ...createLayerEditing(context) }
 }
 
 // The interaction API's layer methods, each refusing once closed.
 export function layerApi(context, assertActive) {
   return {
     getLayers() { assertActive(); return context.layers.get() },
+    selectLayers(ids) { assertActive(); return context.layers.selectLayers(ids) },
     renameShape(id, name) { assertActive(); return context.layers.renameShape(id, name) },
     setHidden(ids, hidden) { assertActive(); return context.layers.setHidden(ids, hidden) },
     placeShapes(ids, targetId, where) { assertActive(); return context.layers.placeShapes(ids, targetId, where) },

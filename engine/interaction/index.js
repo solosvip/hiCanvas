@@ -110,8 +110,9 @@ export function createCanvasInteraction({
     // is open, or shut to run one of its rows, until the selection is set otherwise. Only outlined.
     const keepsChoice = Boolean(previous.menuChoice && (next.contextMenu || !Object.hasOwn(patch, 'selectedIds')))
     next.menuChoice = Object.hasOwn(patch, 'menuChoice') ? Boolean(patch.menuChoice) : keepsChoice
+    next.layerChoice = Object.hasOwn(patch, 'layerChoice') ? Boolean(patch.layerChoice) : Boolean(previous.layerChoice && !Object.hasOwn(patch, 'selectedIds'))
     if (next.selectedIds !== previous.selectedIds || revision !== checked || next.menuChoice !== previous.menuChoice) {
-      const ids = [...next.selectedIds].filter(id => targets.isSelectable(id) || next.menuChoice && targets.isShownTarget(id))
+      const ids = [...next.selectedIds].filter(id => targets.isSelectable(id) || (next.menuChoice || next.layerChoice) && targets.isShownTarget(id))
       next.selectedIds = sameList(ids, previous.selectedIds) ? previous.selectedIds : Object.freeze(ids)
       next.selectionLocked = ids.some(id => !targets.isSelectable(id))
       checked = revision
