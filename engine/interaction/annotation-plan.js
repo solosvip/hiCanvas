@@ -1,4 +1,4 @@
-import { createConnectionContext, getShapePageBounds } from '../../renderer/geometry.js'
+import { createConnectionContext, getShapePageBounds, inHiddenLayer } from '../../renderer/geometry.js'
 import { pageFor } from '../media-target.js'
 import { isGeneratedHtmlEmbed } from '../generated-html.js'
 import { editError, editFault } from '../words.js'
@@ -29,7 +29,8 @@ export function annotationPlan(snapshot, targetId) {
   // observe-1795815674628 O10: page AABB; margin clamp(long edge,160,720),
   // inclusive contact, independent of camera/DPR and ancestor frame clipping.
   const near = expand(bounds, Math.min(720, Math.max(160, bounds.w, bounds.h)))
-  const candidates = Object.values(records).filter(r => r.typeName === 'shape' && r.id !== targetId && pageFor(records, r) === pageId).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+  const candidates = Object.values(records).filter(r => r.typeName === 'shape' && r.id !== targetId && pageFor(records, r) === pageId
+    && !inHiddenLayer(records, r)).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
   const arrows = candidates.filter(r => r.type === 'arrow' && identified(r, 'cowartAnnotationArrow') && box(r.id) && intersects(near, box(r.id)))
   // observe-1795815452031 O12 (identity/locked/opacity); observe-1795815733593
   // O11/O13 and observe-1795815564692 O13: arrow AABB, 120px text margin,

@@ -52,6 +52,7 @@ import { createPreferences } from './preferences.js'
 import { createDialogs } from './dialogs.js'
 import { createContextMenu } from './context-menu.js'
 import { chosenReaders } from './chosen.js'
+import { createLayers, layerApi } from './layers.js'
 import { editError, editFault } from '../words.js'
 
 const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b)
@@ -109,8 +110,10 @@ export function createCanvasInteraction({
     // it stays chosen until the selection is set otherwise. Only outlined.
     const keepsChoice = Boolean(previous.menuChoice && (next.contextMenu || !Object.hasOwn(patch, 'selectedIds')))
     next.menuChoice = Object.hasOwn(patch, 'menuChoice') ? Boolean(patch.menuChoice) : keepsChoice
+    next.layerChoice = Object.hasOwn(patch, 'layerChoice') ? Boolean(patch.layerChoice) : Boolean(previous.layerChoice && !Object.hasOwn(patch, 'selectedIds'))
     if (next.selectedIds !== previous.selectedIds || revision !== checked || next.menuChoice !== previous.menuChoice) {
-      const ids = [...next.selectedIds].filter(id => targets.isSelectable(id) || (next.menuChoice || selectLocked) && targets.isShownTarget(id))
+      const ids = [...next.selectedIds].filter(id => targets.isSelectable(id)
+        || (next.menuChoice || next.layerChoice || selectLocked) && targets.isShownTarget(id))
       next.selectedIds = sameList(ids, previous.selectedIds) ? previous.selectedIds : Object.freeze(ids)
       next.selectionLocked = ids.some(id => !targets.isSelectable(id))
       checked = revision
@@ -233,7 +236,7 @@ export function createCanvasInteraction({
   videoInput = createVideoInteraction({ ...context, prepare: prepareText }); context.video = videoInput
   imageAlt = createImageAlt({ ...context, prepare: prepareText })
   bookmarks = createBookmarkEditing({ ...context, boardId, prepare: prepareText }, bookmarkMetadata)
-  context.bookmarks = bookmarks
+  context.bookmarks = bookmarks; context.layers = createLayers(context)
   change({ bookmarkJobs: Object.freeze([]), bookmarkEditing: null })
   embeds = createEmbedEditing({ ...context, prepare: prepareText }); context.embeds = embeds
   const links = createShapeLinkEditing({ ...context, initial, prepare: prepareText })
@@ -257,7 +260,7 @@ export function createCanvasInteraction({
   const stop = session.store.addHistoryInterceptor(({ changes }) => {
     const checkBasis = !session.state.get().isGestureActive && read().selectionRotation !== null
     const before = checkBasis && selection.expected(read().selectedIds)
-    index.applyChanges(changes); targets.apply(changes); content.apply(changes); selection.apply(changes); revision++
+    index.applyChanges(changes); targets.apply(changes); content.apply(changes); selection.apply(changes); revision++; context.layers.apply(changes)
     links.applyChanges(changes)
     connectionEditing.applyChanges(changes); videoInput.applyChanges(changes); embeds.applyChanges(changes); bookmarks.applyChanges(); tool?.applyChanges?.(changes)
     const after = checkBasis && selection.expected(read().selectedIds)
@@ -395,7 +398,7 @@ export function createCanvasInteraction({
     // Single editable AI frame only; drafts are immutable state outside Store. Host owns Enter/blur/Escape, finish saves once.
     getAiFrameSize() { assertActive(); return aiFrameSize.get() },
     // What is chosen, as its toolbar, its panel and the slides' show need it (chosen.js).
-    ...chosenReaders(context, assertActive),
+    ...chosenReaders(context, assertActive), ...layerApi(context, assertActive),
     getFrames() { assertActive(); return targets.frames() },
     editAiFrameSize(action) { assertActive(); return aiFrameSize.action(action) },
     // The chosen's styles, or with nothing chosen the next shape's (style-session.js); setNextStyles: the next shape's only (#435).

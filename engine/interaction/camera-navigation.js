@@ -44,6 +44,10 @@ export function createCameraNavigation({ session, read, change, content, cancelT
     const bounds = room && content.bounds([id]), { camera } = read()
     if (bounds && !liesBetween(bounds, camera, viewport(), room.seen)) motion.animate(fitBetween(bounds, viewport(), room.fit, camera.z), null)
   }
+  // Fit a box between the given edges of the view at no more than `maxZoom` (#979).
+  function showBox(bounds, edges, maxZoom = 1.2) {
+    if (bounds) motion.animate(fitBetween(bounds, viewport(), edges, maxZoom), null)
+  }
   const can = action => move(action).can(read())
   const pan = createCameraPan({ read, change, motion, cancelTool, navigate })
   const zoom = createZoomTool({ read, change, motion, navigate, viewport, content })
@@ -123,7 +127,7 @@ export function createCameraNavigation({ session, read, change, content, cancelT
     if (['pointer_up', 'pointer_cancel'].includes(input.type)) edgePointer = null
     return { handled: false }
   }
-  return { handle, navigate, can, cancel, roomForMade, showMade, releaseKeys, pan: pan.pan, cancelPan: pan.cancel,
+  return { handle, navigate, can, cancel, roomForMade, showMade, showBox, releaseKeys, pan: pan.pan, cancelPan: pan.cancel,
     centerOn(point, time) { const camera = read().camera, v = viewport(); motion.animate({ ...camera, x: v.w / (2 * camera.z) - point.x, y: v.h / (2 * camera.z) - point.y }, time) },
     reset: () => { cancel(); lastFrame = null },
     finishFrame() {
