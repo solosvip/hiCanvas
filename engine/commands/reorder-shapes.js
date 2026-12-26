@@ -1,5 +1,6 @@
-import { getIndicesBetween, sortByIndex } from '@tldraw/utils'
+import { sortByIndex } from '@tldraw/utils'
 import { getTargetShapes } from '../shape-targets.js'
+import { assignIndices } from '../sibling-order.js'
 import { snapshotOf } from '../container-geometry.js'
 import { getShapePageBounds } from '../../renderer/geometry.js'
 import { editError } from '../words.js'
@@ -17,24 +18,6 @@ function reordered(siblings, targets, operation) {
     if (targets.has(result[i].id) && !targets.has(result[neighbor].id)) [result[i], result[neighbor]] = [result[neighbor], result[i]]
   }
   return result
-}
-
-function assignIndices(siblings, targets) {
-  const updates = []
-  for (let i = 0; i < siblings.length; i++) {
-    if (!targets.has(siblings[i].id)) continue
-    const start = i
-    while (i + 1 < siblings.length && targets.has(siblings[i + 1].id)) i++
-    const block = siblings.slice(start, i + 1)
-    const below = siblings[start - 1]?.index
-    const above = siblings[i + 1]?.index
-    if (block.every((shape, offset) => (!below || shape.index > below) && (!above || shape.index < above) && (!offset || shape.index > block[offset - 1].index))) continue
-    const indices = getIndicesBetween(below, above, block.length)
-    for (const [offset, shape] of block.entries()) {
-      if (shape.index !== indices[offset]) updates.push({ ...shape, index: indices[offset] })
-    }
-  }
-  return updates
 }
 
 function overlappingOrder(siblings, targets, operation, snapshot) {

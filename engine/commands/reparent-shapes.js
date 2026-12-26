@@ -1,6 +1,7 @@
 import { getIndicesAbove } from '@tldraw/utils'
 import { getTargetShapes } from '../shape-targets.js'
 import { getShapeAncestors } from '../shape-coordinates.js'
+import { inLayerOrder } from '../sibling-order.js'
 import { reparentPose } from '../container-geometry.js'
 import { updateRecord } from './update.js'
 import { editError } from '../words.js'
@@ -27,15 +28,7 @@ export function reparentShapes(store, { ids, parentId }) {
     if (shape.id === parentId || chain.some(record => record.id === shape.id)) throw editError('shape.loop')
     if (shape.isLocked || getShapeAncestors(records, shape.parentId).some(record => record.isLocked)) throw editError('shape.lockedShape')
   }
-  const paths = new Map(roots.map(shape => [shape.id, [shape, ...getShapeAncestors(records, shape.parentId)].reverse()]))
-  const moved = roots.filter(shape => shape.parentId !== parentId).sort((a, b) => {
-    const left = paths.get(a.id), right = paths.get(b.id)
-    for (let i = 0; i < Math.min(left.length, right.length); i++) {
-      if (left[i].id === right[i].id) continue
-      return left[i].index < right[i].index ? -1 : left[i].index > right[i].index ? 1 : left[i].id.localeCompare(right[i].id)
-    }
-    return left.length - right.length
-  })
+  const moved = inLayerOrder(records, roots.filter(shape => shape.parentId !== parentId))
   if (!moved.length) return { shapeIds: [] }
   const siblings = store.query.records('shape', () => ({ parentId: { eq: parentId } })).get()
   const indices = getIndicesAbove(siblings.map(record => record.index).sort().at(-1), moved.length)
