@@ -293,10 +293,8 @@ test('换位置：幻灯片里挪页改左右位置、页序跟着变，一步�
 test('换位置：幻灯片重排要动到锁住的页时整笔拒绝，和排版原来一样', () => {
   const deck = { type: 'create_shape', id: 'shape:deck', shapeType: 'frame', x: 50, y: 100, props: { w: 1048, h: 600 }, meta: { cowartAiSlides: true } }
   const page = (id, x, w) => ({ type: 'create_shape', id: `shape:${id}`, shapeType: 'image', parentId: 'shape:deck', x, y: 12, props: { w, h: 140 } })
-  const snapshot = executeCanvasCommands(createCanvasSnapshot(), [
-    deck, page('p1', 40, 240), page('p2', 400, 360), page('p3', 850, 180),
-    { type: 'toggle_lock', ids: ['shape:p2'] },
-  ]).snapshot
+  const laid = executeCanvasCommands(createCanvasSnapshot(), [deck, page('p1', 12, 240), page('p2', 284, 360), page('p3', 676, 180)]).snapshot
+  const snapshot = executeCanvasCommands(laid, [{ type: 'toggle_lock', ids: ['shape:p2'] }]).snapshot
   const before = structuredClone(snapshot)
   const error = failure(() => executeCanvasCommands(snapshot, [
     { type: 'place_shapes', ids: ['shape:p3'], targetId: 'shape:p1', where: 'above' },
