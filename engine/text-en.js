@@ -298,6 +298,9 @@ export const engineTextEn = Object.freeze({
     lockedFrame: 'A locked frame can’t take shapes.',
     lockedShape: 'A locked shape can’t move to another parent.',
   }),
+  layer: Object.freeze({
+    name: 'A name must be text.',
+  }),
   // A batch of board operations (execute.js, commands/).
   command: Object.freeze({
     count: limit => `Each batch needs 1 to ${limit} operations.`,

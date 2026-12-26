@@ -314,6 +314,10 @@ export const engineText = Object.freeze({
     lockedFrame: '锁定的画框不能接收形状。',
     lockedShape: '锁定的形状不能换父级。',
   }),
+  // 图层列表要改的东西：名字、隐藏（#979）。
+  layer: Object.freeze({
+    name: '名字需要是文字。',
+  }),
   // A batch of board operations (execute.js, commands/).
   command: Object.freeze({
     count: limit => `每批需要 1 至 ${limit} 个操作。`,

@@ -90,3 +90,75 @@ test('图层列表：幻灯片里的页按页序排，第一页在最上面', as
   } finally { f.close() }
 })
 
+
+test('图层列表：拖动位置和改样式还给同一个数组，锁、透明度、名字、文字、链接、素材、增删才重算', async () => {
+  const doc = text => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
+  const f = await creationFixture({ commands: [
+    geo('A', 100, 100, { props: { w: 80, h: 60, fill: 'solid', richText: doc('原来的字') } }),
+    asset('pic', 'image', { name: '旧名.png', src: '/assets/old.png', w: 80, h: 60, mimeType: 'image/png', isAnimated: false }),
+    { type: 'create_shape', id: 'shape:I', shapeType: 'image', x: 300, y: 100, props: { w: 80, h: 60, assetId: 'asset:pic' } },
+  ] })
+  try {
+    const first = f.interaction.getLayers()
+    f.pointer('down', 140, 130); f.pointer('move', 180, 150)
+    assert.equal(f.interaction.getLayers(), first, '拖动过程中不重算')
+    await f.pointer('up', 180, 150)
+    assert.ok(f.current().store['shape:A'].x > 100)
+    assert.equal(f.interaction.getLayers(), first, '松手落盘后还是同一张表')
+    await f.remote([{ type: 'update', id: 'shape:A', changes: { props: { color: 'red' } } }])
+    assert.equal(f.interaction.getLayers(), first, '改颜色不重算')
+    await f.remote([{ type: 'update', id: 'shape:A', changes: { opacity: 0.5 } }])
+    const faded = f.interaction.getLayers()
+    assert.notEqual(faded, first, '透明度变了重算')
+    assert.equal(row(f, 'shape:A').hidden, false)
+    await f.remote([{ type: 'update', id: 'shape:A', changes: { props: { richText: doc('换过的字') } } }])
+    const texted = f.interaction.getLayers()
+    assert.notEqual(texted, faded, '文字变了重算')
+    assert.equal(row(f, 'shape:A').name, '换过的字')
+    await f.remote([{ type: 'rename_shape', id: 'shape:A', name: '新名字' }])
+    const renamed = f.interaction.getLayers()
+    assert.notEqual(renamed, texted, '名字变了重算')
+    assert.equal(row(f, 'shape:A').name, '新名字')
+    await f.remote([{ type: 'toggle_lock', ids: ['shape:A'] }])
+    const locked = f.interaction.getLayers()
+    assert.notEqual(locked, renamed, '锁变了重算')
+    assert.equal(row(f, 'shape:A').locked, true)
+    await f.remote([{ type: 'update', id: 'asset:pic', changes: { props: { name: '新名.png' } } }])
+    const media = f.interaction.getLayers()
+    assert.notEqual(media, locked, '素材变了重算')
+    assert.equal(row(f, 'shape:I').name, '新名')
+    await f.remote([{ type: 'create_shape', id: 'shape:new', shapeType: 'geo', x: 500, y: 100 }])
+    const added = f.interaction.getLayers()
+    assert.notEqual(added, media, '加了东西重算')
+    assert.equal(added[0].id, 'shape:new')
+    await f.remote([{ type: 'delete', ids: ['shape:new'] }])
+    assert.deepEqual(ids(f.interaction.getLayers()), ['shape:I', 'shape:A'])
+  } finally { f.close() }
+})
+
+test('改名：画框写 props.name，别的写 meta.hicanvasName，空串等于没起名，一步撤销', async () => {
+  const f = await creationFixture({ commands: [
+    frame('F', 100, 100, 300, 200, { name: '旧框名' }),
+    geo('G', 500, 100, { text: '原来的字' }),
+  ] })
+  try {
+    const before = structuredClone(f.current())
+    await f.interaction.renameShape('shape:F', ' 新框名 ')
+    assert.equal(f.current().store['shape:F'].props.name, '新框名')
+    assert.equal(f.current().store['shape:F'].meta.hicanvasName, undefined)
+    assert.equal(row(f, 'shape:F').name, '新框名')
+    await f.interaction.renameShape('shape:G', '新图形')
+    assert.equal(f.current().store['shape:G'].meta.hicanvasName, '新图形')
+    assert.equal(f.current().store['shape:G'].props.name, undefined)
+    assert.equal(row(f, 'shape:G').name, '新图形')
+    await f.interaction.renameShape('shape:G', '')
+    assert.equal(row(f, 'shape:G').name, '原来的字', '空串等于没起名，退回里面的字')
+    await f.interaction.renameShape('shape:F', '')
+    assert.equal(row(f, 'shape:F').name, '')
+    await f.session.undo(); assert.equal(row(f, 'shape:F').name, '新框名')
+    await f.session.undo(); assert.equal(row(f, 'shape:G').name, '新图形')
+    await f.session.undo(); assert.equal(row(f, 'shape:G').name, '原来的字')
+    await f.session.undo(); assert.equal(row(f, 'shape:F').name, '旧框名')
+    assert.deepEqual(f.current(), before)
+  } finally { f.close() }
+})
