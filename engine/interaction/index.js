@@ -69,7 +69,7 @@ export { canvasToolRegistry }
 // half-extents, rotationOffset is per-axis, rotationRadius is a radius.
 // Hosts may supply design tokens; the engine validates and copies the values.
 export function createCanvasInteraction({
-  session, camera, pageId, toolIds = ['select', 'hand'], viewport, inputDevice = null, invertZoom = false, reduceMotion = false, theme,
+  session, camera, pageId, toolIds = ['select', 'hand'], viewport, inputDevice = null, invertZoom = false, reduceMotion = false, theme, selectLocked = false,
   edgeScrolling = true, handleMetrics, shortcutsEnabled = true, inputContext, measureFrameTitle, controlPointSnapping = false, snapping = {},
   snapModifier = 'meta', displayName = null, clipboard: clipboardPort, output, flatten: flattenPort, boardId = '', onRequestFocus, openLink,
   bookmarkMetadata, chooseMedia,
@@ -105,12 +105,12 @@ export function createCanvasInteraction({
     next.focusedGroupId = targets.validScope(next.focusedGroupId)
     // The same list while it holds the same ids: thousands of them are neither
     // filtered nor compared again on every step of the pointer or the camera.
-    // What the right press chose for the menu may be locked (#482): it stays chosen while the menu
-    // is open, or shut to run one of its rows, until the selection is set otherwise. Only outlined.
+    // What the right press chose for a menu, or a plain press in the studio, may be locked (#482, #981):
+    // it stays chosen until the selection is set otherwise. Only outlined.
     const keepsChoice = Boolean(previous.menuChoice && (next.contextMenu || !Object.hasOwn(patch, 'selectedIds')))
     next.menuChoice = Object.hasOwn(patch, 'menuChoice') ? Boolean(patch.menuChoice) : keepsChoice
     if (next.selectedIds !== previous.selectedIds || revision !== checked || next.menuChoice !== previous.menuChoice) {
-      const ids = [...next.selectedIds].filter(id => targets.isSelectable(id) || next.menuChoice && targets.isShownTarget(id))
+      const ids = [...next.selectedIds].filter(id => targets.isSelectable(id) || (next.menuChoice || selectLocked) && targets.isShownTarget(id))
       next.selectedIds = sameList(ids, previous.selectedIds) ? previous.selectedIds : Object.freeze(ids)
       next.selectionLocked = ids.some(id => !targets.isSelectable(id))
       checked = revision
@@ -184,7 +184,7 @@ export function createCanvasInteraction({
     return tool
   }
   const context = { session, index, targets, selection, duplicates, output, handleMetrics: metrics, controlPointSnapping, snapModifier, displayName, read, change, report, measureFrameTitle, pageId: activePage, returnToSelect: () => { if (!disposed && toolIds.includes('select')) setTool('select') } }
-  const pick = context.pick = createPicking(context)
+  const pick = context.pick = createPicking(context, selectLocked)
   snaps = createSnapping(context, snapping); context.snapping = snaps
   const themes = createThemeSession(context, theme)
   context.textLinks = createTextLinks({ ...context, openLink })

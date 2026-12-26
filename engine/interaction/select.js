@@ -76,7 +76,7 @@ export function createSelectionTool(context) {
     const held = hit ? isWithin(hit, before) || before.length > 1 && boxed : boxed
     const brushes = command && !words, chosen = Boolean(hit) && !held && !brushes
     session.beginGesture()
-    const label = hit && index.getRecord(picked.object).type === 'arrow' && pick.words(picked.object, start) ? picked.object : null
+    const label = hit && targets.isSelectable(hit) && index.getRecord(picked.object).type === 'arrow' && pick.words(picked.object, start) ? picked.object : null
     gesture = { picked, words, label, chosen, press: input, lastInput: input, kind: 'pointing', pointerId: input.pointerId, startScreen: input.point, start, before, scope: brushes ? state.focusedGroupId : picked.focusedGroupId, hit, inside, moves: brushes ? held && !hit && !inside : Boolean(hit) || held }
     gesture.answerDue = session.state.get().queued > 0
     let selectedIds = before

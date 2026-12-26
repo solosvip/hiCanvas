@@ -28,10 +28,11 @@ const onEdge = 1e-8
 // A name of a letter or two is as wide as this (H03, J08), though not painted so.
 const titleTop = 28, titleGap = 4, titleLeft = 7, titleReach = 44, titleLeast = 32
 
-export function createPicking({ index, targets, read, measureFrameTitle }) {
+export function createPicking({ index, targets, read, measureFrameTitle }, selectLocked = false) {
   const records = targets.records
-  // A right press also finds what is locked (#482).
-  const usable = (id, point, locked = false) => (locked ? targets.isShownTarget(id) : targets.isSelectable(id)) && index.isPointVisible(id, point)
+  // A right press also finds what is locked (#482), and so does a plain press in the studio (#981).
+  const usable = (id, point, locked = false) =>
+    (locked || selectLocked ? targets.isShownTarget(id) : targets.isSelectable(id)) && index.isPointVisible(id, point)
   const scoped = (id, scope) => {
     const focusedGroupId = id ? targets.scopeFor(id, targets.validScope(scope)) : targets.validScope(scope)
     return { id: id && targets.target(id, focusedGroupId), object: id, focusedGroupId }

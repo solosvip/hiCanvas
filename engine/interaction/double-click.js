@@ -13,7 +13,7 @@ import { screenToCanvas } from '../../renderer/geometry.js'
 // menu of its own for nothing takes that press over (#949).
 const swapped = { rectangle: 'check-box', 'check-box': 'rectangle' }
 export function createDoubleClick(context) {
-  const { session, index, pick, read, change, canCreate } = context
+  const { session, index, targets, pick, read, change, canCreate } = context
   function open(id, input) {
     const { type, props } = index.getRecord(id)
     if (input.altKey && type === 'geo' && swapped[props.geo]) {
@@ -38,6 +38,7 @@ export function createDoubleClick(context) {
     },
     at(input) {
       const point = screenToCanvas(input.point, read().camera), id = pick.target(point), type = index.getRecord(id)?.type
+      if (id && !targets.isSelectable(id)) return
       if (id && input.shiftKey) return
       if (type === 'group') {
         if (!context.select('enter')) return
