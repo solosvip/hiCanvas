@@ -1,4 +1,4 @@
-import { getContentChannel, renderContentCapture } from '../content-channel/index.js'
+import { getContentChannel, renderContentCapture, waitForContentChannel } from '../content-channel/index.js'
 import { createElement as h } from 'react'
 import { Bookmark } from './bookmark.js'
 import { measureBookmark } from './export-bookmark.js'
@@ -87,7 +87,8 @@ export async function captureEmbed(shape, { document: doc, instances, signal, sc
       await channel.request('seek', 0, { signal })
     }
   }
-  if (!getContentChannel(iframe)) throw renderError('output.captureNotReady')
+  const channel = getContentChannel(iframe) || await waitForContentChannel(iframe, { signal })
+  if (!channel) throw renderError('output.captureNotReady')
   const canvas = await renderContentCapture(iframe, { width: shape.props.w, height: shape.props.h, pixelRatio: Math.max(1, scale) }, { signal })
   try {
     signal.throwIfAborted()
