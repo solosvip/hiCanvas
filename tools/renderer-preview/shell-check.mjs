@@ -14,6 +14,7 @@ import { sharpSteps } from './shell-sharp-steps.mjs'
 import { savingSteps } from './shell-saving-steps.mjs'
 import { unsavedSteps } from './shell-unsaved.mjs'
 import { heldExports, exportSteps } from './shell-export-steps.mjs'
+import { noteRequests, standing } from './shell-standing.mjs'
 
 // #621: the Swift shell itself (desktop/mac), started as the person starts it and worked as they work
 // it, under its control port (tools/shell-control.mjs), on synthetic boards (./shell-board.mjs); the
@@ -50,6 +51,7 @@ const seconds = since => Math.round((performance.now() - since) / 100) / 10
 const held = heldExports(), saves = awkwardSaves(), port = Number(process.env.HICANVAS_SHELL_PORT || 43472), report = {}
 // What the board's server asks first: the saves' trouble, then the exports held.
 const first = (request, response, next) => saves.first(request, response, () => held.first(request, response, next))
+noteRequests()
 const it = await shellBoard({ name: 'shell-check', run: chosen.join('-'), port, title: '合成外壳检查', first })
 console.log(`NATIVE-CASE shell 服务和画板备好 ${seconds(0)} 秒`)
 try {
@@ -64,7 +66,7 @@ try {
       await it.open()
     } else await it.next()
     const opened = seconds(started)
-    report[name] = await steps(it, saves)
+    report[name] = await steps(it, saves).catch(async error => { console.error(await standing(it)); throw error })
     console.log(`NATIVE-CASE shell ${name} ${seconds(started)} 秒，其中打开 ${opened} 秒`)
   }
   if (await it.shell.ended(0) === null) {

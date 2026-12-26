@@ -6,9 +6,40 @@ import { createCanvasSnapshot } from '../model/index.js'
 import { executeCanvasCommands } from '../engine/index.js'
 import { renderCanvasExport } from '../renderer/index.js'
 import { createExportScene } from '../renderer/export-scene.js'
-import { prepareExportMedia } from '../renderer/export-media.js'
+import { captureEmbed, prepareExportMedia } from '../renderer/export-media.js'
+import { bindContentChannel } from '../content-channel/index.js'
 import { rasterFiles, animatedImage } from './renderer-preview/image-fixtures.js'
 import { createExternalExportFixture } from './renderer-preview/export-fixture.js'
+
+const captureShape = () => ({ id: 'shape:page', typeName: 'shape', type: 'embed', props: { w: 2, h: 2, url: 'data:text/html,synthetic' },
+  meta: { cowartHtmlDraft: true } })
+function channelPeer(shape) {
+  const host = new EventTarget(), ports = [], src = 'http://synthetic/document.html'
+  host.MessageChannel = MessageChannel
+  host.ImageData = class ImageData { constructor(data, width, height) { this.data = data; this.width = width; this.height = height } }
+  const iframe = new EventTarget()
+  iframe.ownerDocument = { defaultView: host, createElement: tag => tag === 'canvas'
+    ? { width: 0, height: 0, getContext: () => ({ putImageData() {} }), toDataURL: () => 'data:image/png;base64,AA==' } : {} }
+  iframe.isConnected = true
+  iframe.getAttribute = () => src
+  iframe.contentWindow = { postMessage(message, _origin, sent) {
+    const port = sent[0], base = { protocol: message.protocol, instance: message.instance, generation: message.generation }
+    ports.push(port)
+    port.onmessage = event => {
+      const data = event.data
+      if (data.type === 'request' && data.command === 'capture') {
+        port.postMessage({ ...base, type: 'capture-result', id: data.id, value: { width: 2, height: 2, pixels: new ArrayBuffer(16) } })
+      }
+    }
+    port.start()
+    port.postMessage({ ...base, type: 'ready' })
+  } }
+  const instanceId = 'a'.repeat(48)
+  return { ports, iframe,
+    bind: () => bindContentChannel(iframe, { instanceId, url: `http://${instanceId}.localhost:12345/document.html` }),
+    options: { document: {}, instances: new Map([[shape.id, { node: iframe, src }]]), scale: 1, cleanups: [] },
+  }
+}
 
 test('外链图片不请求或分配，输出占位和一条提示且固定快照不变', async () => {
   const snapshot = executeCanvasCommands(createCanvasSnapshot(), [{ type: 'create_shape', shapeType: 'image', id: 'shape:img' }]).snapshot
@@ -168,6 +199,47 @@ test('内容实例的释放请求或响应体卡住也有期限，原始输出�
     for (const release of releases.values()) { assert.ok(release.signal instanceof AbortSignal); assert.equal(release.aborted, true) }
     assert.ok(performance.now() - start < 3000)
   } finally { clearTimeout(timer); globalThis.fetch = previousFetch; globalThis.location = previousLocation }
+})
+
+test('网页框的通道晚一会儿才接上，图片照样导出', { timeout: 5000 }, async t => {
+  const shape = captureShape(), peer = channelPeer(shape)
+  let channel
+  const binding = setTimeout(() => { channel = peer.bind() }, 20)
+  t.after(() => { clearTimeout(binding); channel?.dispose(); for (const port of peer.ports) port.close() })
+  const url = await captureEmbed(shape, { ...peer.options, signal: new AbortController().signal })
+  assert.equal(url, 'data:image/png;base64,AA==')
+})
+
+test('网页框的通道一直没接上，到时限报原来的错', { timeout: 5000 }, async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const shape = captureShape(), peer = channelPeer(shape)
+  let settled = false
+  const task = captureEmbed(shape, { ...peer.options, signal: new AbortController().signal })
+  task.then(() => { settled = true }, () => { settled = true })
+  const refused = assert.rejects(task, /隔离内容截图通道尚未就绪/)
+  t.mock.timers.tick(2999)
+  await Promise.resolve(); await Promise.resolve()
+  assert.equal(settled, false)
+  t.mock.timers.tick(1)
+  await refused
+  assert.equal(settled, true)
+})
+
+test('等通道期间取消，马上停下且不留定时器', { timeout: 5000 }, async () => {
+  const shape = captureShape(), peer = channelPeer(shape), controller = new AbortController(), timers = new Set()
+  const setTimer = globalThis.setTimeout, clearTimer = globalThis.clearTimeout
+  globalThis.setTimeout = (fn, delay, ...args) => { const id = setTimer(fn, delay, ...args); timers.add(id); return id }
+  globalThis.clearTimeout = id => { timers.delete(id); return clearTimer(id) }
+  try {
+    const task = captureEmbed(shape, { ...peer.options, signal: controller.signal })
+    assert.equal(timers.size, 1)
+    controller.abort(new Error('取消'))
+    await assert.rejects(task, /取消/)
+    assert.equal(timers.size, 0)
+  } finally {
+    globalThis.setTimeout = setTimer; globalThis.clearTimeout = clearTimer
+    for (const port of peer.ports) port.close()
+  }
 })
 
 test('正常PNG/JPEG/WebP/GIF/APNG/AVIF均可通过解码前的尺寸预检', async () => {

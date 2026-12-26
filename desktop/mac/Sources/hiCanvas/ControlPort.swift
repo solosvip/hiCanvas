@@ -149,6 +149,8 @@ import WebKit
 
   private static func describe(_ window: NSWindow) -> [String: Any] {
     var entry: [String: Any] = ["id": window.windowNumber, "kind": kind(window), "title": window.title, "frame": place(window.frame)]
+    // Whether the system counts it in sight: WebKit draws nothing of a page in one that is not.
+    entry["inSight"] = window.occlusionState.contains(.visible)
     if let view = window.contentView as? WKWebView {
       entry["url"] = view.url?.absoluteString ?? NSNull()
       entry["zoom"] = Double(view.pageZoom)
