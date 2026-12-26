@@ -10,29 +10,29 @@ const geo = (name, x, y, props = {}, extra = {}) => ({
 })
 const lock = name => ({ type: 'update', id: `shape:${name}`, changes: { isLocked: true } })
 const board = [geo('a', 100, 100), geo('b', 400, 100), lock('a')]
-let time = 0
-const input = (f, value) => f.interaction.dispatch({ time: time += 16, ...value })
+const clipboard = { read: async () => ({}), write: async () => {} }
+const fixture = (options = {}) => creationFixture({ commands: board, clipboard, ...options })
 const press = (f, x, y, button = 0) => {
-  const held = { pointerId: 1, pointerType: 'mouse', button }
-  input(f, { type: 'pointer_down', point: { x, y }, buttons: button === 2 ? 2 : 1, ...held })
-  return input(f, { type: 'pointer_up', point: { x, y }, buttons: 0, ...held })
+  const held = { pointerId: 1, pointerType: 'mouse', button, buttons: button === 2 ? 2 : 1 }
+  f.pointer('down', x, y, held)
+  return f.pointer('up', x, y, { ...held, buttons: 0 })
 }
-const rightClick = (f, x, y) => { press(f, x, y, 2); input(f, { type: 'context_menu', point: { x, y } }) }
+const rightClick = (f, x, y) => { press(f, x, y, 2); return f.menu(x, y) }
 const drag = async (f, [x0, y0], [x1, y1]) => {
   f.pointer('down', x0, y0)
   f.pointer('move', x1, y1)
   return f.pointer('up', x1, y1)
 }
 const key = (f, k, extra = {}) => {
-  input(f, { type: 'key_down', key: k, code: k, ...extra })
-  input(f, { type: 'key_up', key: k, code: k, ...extra })
+  f.key(k, { code: k, ...extra })
+  f.key(k, { code: k, ...extra }, 'key_up')
 }
 const chosen = f => f.interaction.state.get().selectedIds
 const record = (f, id) => f.previewShapes().find(r => r.id === `shape:${id}`)
 const can = (f, ...ids) => Object.fromEntries(ids.map(id => [id, f.interaction.canRunAction(id)]))
 
 test('开关打开：左键点锁住的东西就选中，只描轮廓、没有框和手柄，能解锁不能改', async () => {
-  const f = await creationFixture({ commands: board, selectLocked: true })
+  const f = await fixture({ selectLocked: true })
   try {
     await press(f, 180, 155)
     const state = f.interaction.state.get()
@@ -49,7 +49,7 @@ test('开关打开：左键点锁住的东西就选中，只描轮廓、没有�
 })
 
 test('开关打开：选中锁住的拖不走、删不掉、方向键推不动，缩放旋转没有手柄', async () => {
-  const f = await creationFixture({ commands: board, selectLocked: true })
+  const f = await fixture({ selectLocked: true })
   try {
     await press(f, 180, 155)
     assert.deepEqual(chosen(f), ['shape:a'])
@@ -69,7 +69,7 @@ test('开关打开：选中锁住的拖不走、删不掉、方向键推不动�
 })
 
 test('开关不打开：左键点锁住的东西选不中，和现在一样；右键照旧能选', async () => {
-  const f = await creationFixture({ commands: board })
+  const f = await fixture()
   try {
     await press(f, 180, 155)
     assert.deepEqual(chosen(f), [], '左键选不中')
@@ -79,7 +79,7 @@ test('开关不打开：左键点锁住的东西选不中，和现在一样；�
 })
 
 test('开关打开也不改框选和全选：锁住的不进框选，也不进全选', async () => {
-  const f = await creationFixture({ commands: board, selectLocked: true })
+  const f = await fixture({ selectLocked: true })
   try {
     f.pointer('down', 80, 80)
     f.pointer('move', 300, 150)
