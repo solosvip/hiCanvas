@@ -12,8 +12,10 @@ export function createLayerSelection({ index, targets, read, change, navigation 
     const wanted = [...new Set(Array.isArray(ids) ? ids : [ids])]
       .filter(id => typeof id === 'string' && index.getRecord(id)?.typeName === 'shape')
     if (!wanted.length) return false
-    const shown = wanted.filter(id => targets.isShownTarget(id))
-    if (shown.length) change({ selectedIds: shown, focusedGroupId: targets.pageId, layerChoice: true })
+    // As a click or a box does: what is in something chosen too is left out, and the selection is
+    // entered where all of it is (a group, or the board).
+    const shown = targets.roots(wanted.filter(id => targets.isShownTarget(id)))
+    if (shown.length) change({ selectedIds: shown, focusedGroupId: targets.commonScope(shown), layerChoice: true })
     const box = unionBounds(wanted.map(id => index.getBounds(id)).filter(Boolean))
     const { camera, viewport } = read()
     if (box && !liesBetween(box, camera, viewport, room)) navigation.showBox(box, room, farthestZoom)

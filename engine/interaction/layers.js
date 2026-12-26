@@ -111,9 +111,10 @@ export function createLayers(context) {
     if (!built) { cached = buildRows(session.store); built = true }
     return cached
   }
+  // Out of date, it is only marked so, and built again when next read: a closed list costs nothing.
   function apply(changes) {
     if (!built || !affects(changes, session.store)) return
-    cached = buildRows(session.store)
+    built = false
     version.set(version.get() + 1)
   }
   return { get, apply, ...createLayerSelection(context), ...createLayerEditing(context) }

@@ -1,6 +1,7 @@
 import { createElement as h } from 'react'
 import { orderedChildren } from './geometry.js'
 import { exportShape } from './export-shapes.js'
+import { isHiddenLayer } from './layer-hidden.js'
 import { renderFault } from './words.js'
 
 export function createExportScene(snapshot, { pageId, ids } = {}) {
@@ -14,12 +15,13 @@ export function createExportScene(snapshot, { pageId, ids } = {}) {
     const shape = records[id]
     if (shape?.typeName !== 'shape') throw renderFault('output', 'A shape to export does not exist.')
     included.add(id)
-    for (const child of children.get(id) || []) descendants(child.id, new Set([...chain, id]))
+    // What was hidden from the layer list stays out, unless it is asked for by name (a slide of a set).
+    for (const child of children.get(id) || []) if (!isHiddenLayer(child)) descendants(child.id, new Set([...chain, id]))
   }
   if (ids !== undefined && (!Array.isArray(ids) || ids.some(id => typeof id !== 'string'))) {
     throw renderFault('output', 'The list of shapes to export is not valid.')
   }
-  for (const id of ids === undefined ? (children.get(page) || []).map(r => r.id) : ids) {
+  for (const id of ids === undefined ? (children.get(page) || []).filter(r => !isHiddenLayer(r)).map(r => r.id) : ids) {
     descendants(id)
     let record = records[id], seen = new Set()
     while (record?.typeName === 'shape') {

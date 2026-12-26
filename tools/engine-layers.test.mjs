@@ -5,6 +5,9 @@ import assert from 'node:assert/strict'
 import { createCanvasSnapshot } from '../model/index.js'
 import { executeCanvasCommands, describeEdit } from '../engine/index.js'
 import { getShapePageBounds } from '../renderer/geometry.js'
+import { createExportScene } from '../renderer/export-scene.js'
+import { exportBounds } from '../renderer/export-bounds.js'
+import { annotationPlan } from '../engine/interaction/annotation-plan.js'
 import { creationFixture } from './creation-test-fixture.mjs'
 
 const geo = (id, x, y, more = {}) => ({ type: 'create_shape', id: `shape:${id}`, shapeType: 'geo', x, y, props: { w: 80, h: 60, fill: 'solid' }, ...more })
@@ -340,4 +343,37 @@ test('按列表选中：框里组里、锁住显示着的都能选；看不见�
     f.interaction.select('all')
     assert.deepEqual([...state().selectedIds].sort(), ['shape:F', 'shape:GRP'], '全选不算隐藏的和锁住的')
   } finally { f.close() }
+})
+
+test('按列表同时选画框和它里面的东西只留画框，挪动时里面的只跟着挪一次；只选组里一样时进到那个组', async () => {
+  const f = await creationFixture({ reduceMotion: true, commands: [
+    frame('F', 100, 100, 300, 200),
+    { type: 'create_shape', id: 'shape:C', shapeType: 'geo', parentId: 'shape:F', x: 30, y: 40, props: { w: 60, h: 40 } },
+    geo('G1', 500, 100), geo('G2', 600, 100),
+    { type: 'group_shapes', ids: ['shape:G1', 'shape:G2'], groupId: 'shape:GRP' },
+  ] })
+  try {
+    const state = () => f.interaction.state.get()
+    assert.equal(f.interaction.selectLayers(['shape:C', 'shape:F']), true)
+    assert.deepEqual(state().selectedIds, ['shape:F'])
+    assert.equal(f.interaction.selectLayers(['shape:G1']), true)
+    assert.equal(state().focusedGroupId, 'shape:GRP')
+  } finally { f.close() }
+})
+
+test('图层里藏起的东西和它里面的不导出、不撑大范围、不进发给 AI 的截图；没有标记的透明对象照旧', () => {
+  const { snapshot } = executeCanvasCommands(createCanvasSnapshot(), [
+    { type: 'create_shape', id: 'shape:img', shapeType: 'image', x: 0, y: 0 },
+    frame('F', 3000, 3000, 200, 200),
+    { type: 'create_shape', id: 'shape:in', shapeType: 'geo', parentId: 'shape:F', x: 10, y: 10, props: { w: 50, h: 50 } },
+    geo('clear', 400, 0), { type: 'update', id: 'shape:clear', changes: { opacity: 0 } },
+    { type: 'create_shape', id: 'shape:note', shapeType: 'text', x: 20, y: 20, meta: { cowartAnnotationText: true } },
+    { type: 'set_shapes_hidden', ids: ['shape:F', 'shape:note'], hidden: true },
+  ])
+  const scene = createExportScene(snapshot)
+  assert.deepEqual(scene.shapes.map(shape => shape.id).sort(), ['shape:clear', 'shape:img'])
+  const bounds = exportBounds(scene, 'geometry')
+  assert.ok(bounds.x + bounds.w < 1000 && bounds.y + bounds.h < 1000, '藏起的画框不撑大范围')
+  assert.ok(createExportScene(snapshot, { ids: ['shape:F'] }).included.has('shape:F'), '点名要导的照旧处理')
+  assert.ok(!annotationPlan(snapshot, 'shape:img').ids.includes('shape:note'))
 })
