@@ -140,6 +140,9 @@ async function menuPart(it, report) {
   key('Escape')
   await there('.ui-menu', 0)
 
+  // Shut, the menu gives the keys back to its button a moment later: let go of before that, Tab goes on from there (#976).
+  await it.until(() => focused(it), value => value === 'main-menu.button', '菜单收起后焦点回到标志')
+
   // By the keys alone: Tab comes to the mark first; a row picked by Enter opens its window, Esc gives the board the keys.
   await it.run('document.activeElement?.blur()')
   key('Tab')
