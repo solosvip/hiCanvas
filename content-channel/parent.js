@@ -6,8 +6,32 @@ import {CAPTURE_TIMEOUT,captureSize} from './capture-protocol.js'
 import {PROTOCOL_VERSION,MAX_MESSAGE_BYTES,MAX_PENDING_REQUESTS,MAX_REPLY_MESSAGES_PER_SECOND,REQUEST_TIMEOUT,messageSize,validMessage,validCommand,validLegacyStatus,createRateLimit} from './protocol.js'
 import {contentAbort,contentError,contentFault,receivedError} from './words.js'
 
-const channels=new WeakMap(),pageCaptures=new WeakMap()
+const channels=new WeakMap(),pageCaptures=new WeakMap(),channelWaiters=new WeakMap()
 export const getContentChannel=iframe=>channels.get(iframe)||null
+// Resolves with the bound channel, or null once `timeout` has passed without one; an aborted signal rejects at once.
+export function waitForContentChannel(iframe,{signal,timeout=REQUEST_TIMEOUT}={}){
+  const existing=channels.get(iframe)
+  if(existing)return Promise.resolve(existing)
+  if(signal?.aborted)return Promise.reject(signal.reason||contentAbort('cancelled'))
+  if(!Number.isFinite(timeout)||timeout<=0)return Promise.reject(contentFault('content-timeout','The request timeout is not valid.'))
+  return new Promise((resolve,reject)=>{
+    let waiters=channelWaiters.get(iframe)
+    if(!waiters){waiters=new Set();channelWaiters.set(iframe,waiters)}
+    let timer
+    const settle=error=>{
+      clearTimeout(timer)
+      signal?.removeEventListener('abort',aborted)
+      waiters.delete(waiter)
+      if(!waiters.size&&channelWaiters.get(iframe)===waiters)channelWaiters.delete(iframe)
+      if(error)reject(error)
+    }
+    const waiter=api=>{settle();resolve(api)}
+    const aborted=()=>settle(signal.reason||contentAbort('cancelled'))
+    waiters.add(waiter)
+    signal?.addEventListener('abort',aborted,{once:true})
+    timer=setTimeout(()=>{settle();resolve(null)},timeout)
+  })
+}
 
 export function bindContentChannel(iframe,{url,instanceId,duration=15,muted=false,film=false,slides=false}){
   const host=iframe.ownerDocument.defaultView,target=new URL(url),origin=target.origin
@@ -268,5 +292,7 @@ export function bindContentChannel(iframe,{url,instanceId,duration=15,muted=fals
     },
   }
   channels.set(iframe,api)
+  const waiting=channelWaiters.get(iframe)
+  if(waiting){channelWaiters.delete(iframe);for(const waiter of waiting)waiter(api)}
   return api
 }

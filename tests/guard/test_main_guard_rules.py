@@ -54,6 +54,8 @@ class MainCommitTest(unittest.TestCase):
             "bash -c 'git commit -m x'", 'git add -A && git commit -m x', f'cd {REPO} && git commit -m x',
             f'git -C {REPO} commit -m x', f'git -C {REPO}/sub commit -m x', '/usr/bin/git commit -m x',
             "git commit -q -F - <<'EOF'\n修了 git push origin main 的说明\nEOF",
+            'if git add -A; then git commit -m x; fi', 'for i in 1 2; do git commit -m x; done', '{ git commit -m x; }', '! git merge feature-a',
+            f'W={REPO}; cd $W && git commit -m x', f'S=/work\nW="${{S}}/proj"\ngit -C "$W" commit -m x',
         ]:
             with self.subTest(command=command):
                 verdict = judge_command(command, FakeEnv('main'))

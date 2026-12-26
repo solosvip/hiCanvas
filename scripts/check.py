@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """检查入口：一条命令跑全部检查。GitHub 上每个 PR 和每次推 main 自动跑（.github/workflows/check.yml）。
 
-用法：python3 scripts/check.py [--base <git 提交号>] [--lines-only]
+用法：python3 scripts/check.py [--base <git 提交号>] [--lines-only | --review-only]
   --base  对比的基准提交（PR 的目标分支）。给了：基准之后的每个提交各自和它的上一个提交比（合并不压缩，
           main 上每个提交都是回退点），本机还没提交的改动和 HEAD 比；行数按「改前 → 改后」比（超过 500 行的
           只许变短），行宽只查加进来的行。没给：这两样跳过。
           给不给都把全部源码文件过一遍行数硬线（不超过 900 行），没改过的老文件也查。
   --lines-only  只跑 ①② 两项，几秒钟：部署、发版前拿上次上线的版本当 --base 对账，拦住绕过提交前检查的提交。
+  --review-only  只跑 ⑧，几秒钟：一轮检查要好几分钟的项目把它单放在最前面，拷问没答全马上就知道。
 检查项：① 文件行数 ② 行宽 ③ 不该提交的内容（密钥、调试标记、删留档文件） ④ 文档登记 ⑤ 规则文件 ⑥ 会话钩子登记
-        ⑦ 锁约定自洽 ⑧ 本项目自己的检查 ⑨ 自动测试（tests/ 下的 unittest，目录可在 guard.json 的 test_dirs 改）
+        ⑦ 锁约定自洽 ⑧ 开 PR 前拷问答全了没有（只在 GitHub 上查 PR 时查） ⑨ 本项目自己的检查
+        ⑩ 自动测试（tests/ 下的 unittest，目录可在 guard.json 的 test_dirs 改）
 规则的数字和文档地图在 scripts/guard/guard.json；规则本身在 scripts/guard/ 下各个文件里，这里只负责跑和报。
 """
 from __future__ import annotations
@@ -30,6 +32,7 @@ import file_lines  # noqa: E402
 import github_lock  # noqa: E402
 import guard_config  # noqa: E402
 import line_width  # noqa: E402
+import pr_review  # noqa: E402
 from guard_git import commits_since, list_files  # noqa: E402
 
 # ── 本项目自己的检查命令加在这里 ──
@@ -79,7 +82,7 @@ def check_lines(config, parts):
             reported.add(violation.change.path)
         for change in file_lines.new_files_over_soft_line(changes, config):
             notes.append(f'{part.label}：{file_lines.describe_change(change)}：新文件超过 {config.shrink_only_from} 行，'
-                         '先判断它是否只管一件事，不是就拆，并在提交报告里说明理由')
+                         '先判断它是否只管一件事，不是就拆；留着不拆，在 PR 说明的「拷问」里写理由')
     # 硬线每次查全部文件：只看改动过的，没人碰的老文件超长多少都不会报
     for change in file_lines.files_over_limit(ROOT, config):
         if change.path not in reported:
@@ -142,6 +145,23 @@ def check_lock_contract():
     return errors, github_lock.contract_notes(config)
 
 
+def check_pr_review(config):
+    """PR 说明里的「拷问」没答全就不通过。开 PR 的命令写在脚本里、别家 AI 开的，会话钩子看不见，靠这里守住"""
+    gone = [f'guard.json 的 script_checked 写着「{entry.what}」由 {entry.where} 在查，这个文件不在了：把检查补回来，或者删掉这一条、把那一问加回去'
+            for entry in config.script_checked if not (ROOT / entry.where).is_file()]
+    if gone:
+        return gone, []
+    event = pr_review.pull_request_event()
+    if event is None:
+        return [], ['不是 GitHub 在查 PR，跳过']
+    pr, missing, trouble = pr_review.lacking_in_pull_request(ROOT, event, config)
+    if not missing:
+        return [], [trouble] if trouble else []
+    how = (f'补法：在这条分支上跑 {pr_review.COMMAND} 看全部问题，把回答补进 PR 说明（gh pr edit {event["number"]} --body-file <文件>），'
+           '再重跑没过的那一台（gh run rerun <编号> --failed），不用推新提交。')
+    return ['\n    '.join([*pr_review.lacking_text(missing, pr), '', how, trouble, *pr_review.how_to_write(pr)])], []
+
+
 def run_command(name, command):
     try:
         result = subprocess.run(command, cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -187,7 +207,9 @@ def main():
             stream.reconfigure(encoding='utf-8', errors='replace')
     parser = argparse.ArgumentParser(description='一条命令跑全部检查')
     parser.add_argument('--base', default='', help='对比的基准提交（PR 的目标分支）')
-    parser.add_argument('--lines-only', action='store_true', help='只查文件行数和行宽（部署、发版前对账用）')
+    only = parser.add_mutually_exclusive_group()
+    only.add_argument('--lines-only', action='store_true', help='只查文件行数和行宽（部署、发版前对账用）')
+    only.add_argument('--review-only', action='store_true', help='只查 PR 说明里的拷问答全了没有（一轮检查很长时放在最前面）')
     args = parser.parse_args()
     os.environ.setdefault('PYTHONDONTWRITEBYTECODE', '1')  # 测试和它们起的子进程也不留 __pycache__
     try:
@@ -206,11 +228,14 @@ def main():
         ('规则文件', check_rule_files),
         ('会话钩子登记', check_hooks),
         ('锁约定自洽', check_lock_contract),
+        ('开 PR 前拷问', lambda: check_pr_review(config)),
         ('本项目自己的检查', check_project_commands),
         ('自动测试', lambda: check_tests(config)),
     ]
     if args.lines_only:
         steps = steps[:2]
+    elif args.review_only:
+        steps = [step for step in steps if step[0] == '开 PR 前拷问']
     failed = False
     for title, step in steps:
         try:

@@ -1,9 +1,10 @@
-"""读懂一条 shell 命令里的 git / gh 调用。主线守卫和提交前拷问两个会话钩子共用。
+"""读懂一条 shell 命令里的 git / gh 调用。主线守卫和开 PR 前拷问两个会话钩子共用。
 
 按 shell 的引号、转义、heredoc 规则切词，再按 && || ; | & 换行和括号分段，逐段认出 cd 和 git / gh 调用。
 所以提交说明里写了「git add」「-a」「git push origin main」不会被误判；git -c、--no-pager、
--C "带空格的路径"、cd ~/x、bash -c '...'、env X=1 git ... 都认得。
-认不出的写法（路径里有变量或命令替换）目录记为 None，由钩子按「宁可拦下」处理。
+-C "带空格的路径"、cd ~/x、bash -c '...'、env X=1 git ...、写在判断和循环里的，都认得；
+同一条命令里先写明了值的变量（S=/x/y; cd $S）也认得。
+认不出的写法（路径里有别的变量或命令替换）目录记为 None，由钩子按「宁可拦下」处理。
 
 只防手滑和没读规则，不防存心绕过：换个写法总能绕开，真正兜底的是 GitHub 上的锁。
 """
@@ -11,7 +12,7 @@ from __future__ import annotations
 
 import os
 import re
-from typing import List, NamedTuple, Optional
+from typing import Dict, List, NamedTuple, Optional
 
 
 class Call(NamedTuple):
@@ -23,20 +24,10 @@ class Call(NamedTuple):
     args: List[str]
 
 
-STAGING_SUBCOMMANDS = {'add', 'rm', 'mv', 'stage'}
 # git 全局选项里，值单独占一个词的
 _GIT_GLOBAL_WITH_VALUE = {'-C', '-c', '--git-dir', '--work-tree', '--namespace', '--exec-path', '--config-env'}
-# git commit 的选项里，值单独占一个词的（短选项写在一串里时，只有排在最后才会去取下一个词）
-_COMMIT_SHORT_WITH_VALUE = set('mFCct')
-_COMMIT_LONG_WITH_VALUE = {
-    '--message', '--file', '--template', '--author', '--date', '--reuse-message', '--reedit-message',
-    '--fixup', '--squash', '--cleanup', '--trailer', '--pathspec-from-file',
-}
-# 会把工作区内容直接提交进去、不看暂存区的写法；另外 commit 后面跟了文件路径也算
-_BYPASS_SHORT = set('aoip')
-_BYPASS_LONG = {'--all', '--only', '--include', '--interactive', '--patch'}
-# 命令前面可能套着的前缀；bash -c "..." 里面的命令也要看
-_PREFIX_COMMANDS = {'env', 'command', 'sudo', 'time', 'nohup', 'exec', 'nice'}
+# 命令前面可能套着的前缀：别的命令、判断和循环的关键字；bash -c "..." 里面的命令也要看
+_PREFIX_COMMANDS = {'env', 'command', 'sudo', 'time', 'nohup', 'exec', 'nice', 'if', 'then', 'elif', 'else', 'while', 'until', 'do', '{', '!'}
 _SHELLS = {'bash', 'sh', 'zsh'}
 _ENV_ASSIGNMENT = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*=')
 
@@ -45,13 +36,17 @@ def list_calls(command: str, cwd: Optional[str]) -> List[Call]:
     """按出现顺序列出命令里每一次 git / gh 调用，带上执行时所在的目录"""
     calls: List[Call] = []
     current = cwd
+    known: Dict[str, str] = {}  # 这条命令里写明了值的变量
     for words in split_segments(command):
-        segment = _skip_prefixes(words)
+        segment = [_fill_in(word, known) for word in _skip_prefixes(words)]
         if not segment:
+            _note_values(words, known)
             continue
         program = os.path.basename(segment[0])
         if program == 'cd':
             current = resolve_dir(segment[1] if len(segment) > 1 else '~', current)
+        elif program == 'for' and len(segment) > 1:
+            known.pop(segment[1], None)  # 循环里每一圈都换值
         elif program in _SHELLS:
             flag = next((i for i, word in enumerate(segment) if i > 0 and re.fullmatch(r'-[a-z]*c[a-z]*', word)), -1)
             if flag > 0 and flag + 1 < len(segment):
@@ -65,53 +60,6 @@ def list_calls(command: str, cwd: Optional[str]) -> List[Call]:
     return calls
 
 
-class CommitAnalysis(NamedTuple):
-    commit_dirs: List[Optional[str]]
-    staging_dirs: List[Optional[str]]
-    bypasses_staging: bool
-
-
-def analyze_commit(command: str, cwd: Optional[str]) -> CommitAnalysis:
-    """提交前拷问用：在哪些目录提交、同一条命令里有没有先暂存、提交时会不会绕过暂存区"""
-    commit_dirs, staging_dirs, bypass = [], [], False
-    for call in list_calls(command, cwd):
-        if call.program != 'git':
-            continue
-        if call.subcommand == 'commit':
-            commit_dirs.append(call.dir)
-            bypass = bypass or commit_bypasses_staging(call.args)
-        elif call.subcommand in STAGING_SUBCOMMANDS:
-            staging_dirs.append(call.dir)
-    return CommitAnalysis(commit_dirs, staging_dirs, bypass)
-
-
-def commit_bypasses_staging(args: List[str]) -> bool:
-    i = 0
-    while i < len(args):
-        token = args[i]
-        if token == '--':
-            return i + 1 < len(args)
-        if token.startswith('--'):
-            name, has_value, _ = token.partition('=')
-            if name in _BYPASS_LONG:
-                return True
-            if name in _COMMIT_LONG_WITH_VALUE and not has_value:
-                i += 1
-        elif token.startswith('-') and len(token) > 1:
-            flags = token[1:]
-            for j, flag in enumerate(flags):
-                if flag in _BYPASS_SHORT:
-                    return True
-                if flag in _COMMIT_SHORT_WITH_VALUE:
-                    if j == len(flags) - 1:
-                        i += 1
-                    break
-        else:
-            return True  # 不是选项、也不是选项的值：是要提交的文件路径
-        i += 1
-    return False
-
-
 def resolve_dir(token: Optional[str], current: Optional[str]) -> Optional[str]:
     """认得 ~ 和 $HOME；其他变量和命令替换认不出，返回 None"""
     if current is None or token is None:
@@ -122,6 +70,21 @@ def resolve_dir(token: Optional[str], current: Optional[str]) -> Optional[str]:
     if '$' in expanded or '`' in expanded:
         return None
     return os.path.normpath(os.path.join(current, expanded))
+
+
+def _fill_in(word: str, known: Dict[str, str]) -> str:
+    return re.sub(r'\$(?:\{(\w+)\}|(\w+))', lambda found: known.get(found[1] or found[2], found[0]), word)
+
+
+def _note_values(words: List[str], known: Dict[str, str]) -> None:
+    """一段里只有「名字=值」：记下来；值里还有认不出的，就当不知道"""
+    for word in filter(_ENV_ASSIGNMENT.match, words):
+        name, _, value = word.partition('=')
+        value = _fill_in(value, known)
+        if '$' in value or '`' in value:
+            known.pop(name, None)
+        else:
+            known[name] = value
 
 
 def _skip_env_assignments(words: List[str]) -> List[str]:

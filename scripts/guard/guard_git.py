@@ -62,6 +62,12 @@ def toplevel(path) -> Optional[str]:
     return os.path.realpath(found) if found else None
 
 
+def main_root(path) -> str:
+    """主目录；另开的 worktree 也指回它。要留给用户翻的东西放这里，worktree 清掉了也还在"""
+    store = common_dir(path)
+    return os.path.dirname(store) if store and os.path.basename(store) == '.git' else str(path)
+
+
 def has_commit(cwd, rev: str) -> bool:
     return try_git(cwd, ['rev-parse', '--verify', '-q', f'{rev}^{{commit}}']) is not None
 
@@ -124,10 +130,10 @@ def list_files(cwd, include_ignored: bool = False) -> List[str]:
 
 def diff_against(cwd, staged: bool = False, base: str = '', commit: str = '') -> List[str]:
     """git diff 比的是什么：staged=True 是暂存区对比上一个提交（提交前检查）；commit=提交 是这个提交对比它的
-    上一个提交（CI 逐个提交查；仓库的第一个提交对比空树）；否则是工作区对比 base（没给 base 或找不到这个提交时
-    对比空树，等于全部算新加的）"""
+    上一个提交（CI 逐个提交查；仓库的第一个提交对比空树），同时给了 base 就对比 base（开 PR 前拷问看整个 PR）；
+    否则是工作区对比 base（没给 base 或找不到这个提交时对比空树，等于全部算新加的）"""
     if commit:
-        parent = f'{commit}^'
+        parent = base or f'{commit}^'
         return [parent if has_commit(cwd, parent) else empty_tree(cwd), commit]
     if staged:
         return ['--cached', 'HEAD' if has_commit(cwd, 'HEAD') else empty_tree(cwd)]
