@@ -1,4 +1,5 @@
 import './test-sandbox.mjs'
+import './renderer-test-fonts.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createCanvasSnapshot } from '../model/index.js'
@@ -289,6 +290,22 @@ test('换位置：幻灯片里挪页改左右位置、页序跟着变，一步�
   } finally { f.close() }
 })
 
+test('换位置：幻灯片重排要动到锁住的页时整笔拒绝，和排版原来一样', () => {
+  const deck = { type: 'create_shape', id: 'shape:deck', shapeType: 'frame', x: 50, y: 100, props: { w: 1048, h: 600 }, meta: { cowartAiSlides: true } }
+  const page = (id, x, w) => ({ type: 'create_shape', id: `shape:${id}`, shapeType: 'image', parentId: 'shape:deck', x, y: 12, props: { w, h: 140 } })
+  const snapshot = executeCanvasCommands(createCanvasSnapshot(), [
+    deck, page('p1', 40, 240), page('p2', 400, 360), page('p3', 850, 180),
+    { type: 'toggle_lock', ids: ['shape:p2'] },
+  ]).snapshot
+  const before = structuredClone(snapshot)
+  const error = failure(() => executeCanvasCommands(snapshot, [
+    { type: 'place_shapes', ids: ['shape:p3'], targetId: 'shape:p1', where: 'above' },
+  ]))
+  assert.equal(error.code, 'slides-layout-locked')
+  assert.equal(error.message, '幻灯片里有锁定的页，无法重新排版。')
+  assert.deepEqual(snapshot, before)
+})
+
 test('按列表选中：框里组里、锁住显示着的都能选；看不见才挪画面，最多放大到 120%，四边留白', async () => {
   const f = await creationFixture({ reduceMotion: true, commands: [
     frame('F', 100, 100, 300, 200),
@@ -299,21 +316,22 @@ test('按列表选中：框里组里、锁住显示着的都能选；看不见�
     geo('H', 5000, 3000), { type: 'set_shapes_hidden', ids: ['shape:H'], hidden: true },
   ] })
   try {
-    const start = { ...f.state().camera }
+    const state = () => f.interaction.state.get()
+    const start = { ...state().camera }
     assert.deepEqual(start, { x: 0, y: 0, z: 1 })
     assert.equal(f.interaction.selectLayers(['shape:C']), true)
-    assert.deepEqual(f.state().selectedIds, ['shape:C'], '框里的能选')
-    assert.deepEqual(f.state().camera, start, '看得见就不挪')
+    assert.deepEqual(state().selectedIds, ['shape:C'], '框里的能选')
+    assert.deepEqual(state().camera, start, '看得见就不挪')
     assert.equal(f.interaction.selectLayers(['shape:G1']), true)
-    assert.deepEqual(f.state().selectedIds, ['shape:G1'], '组里的能选')
-    assert.deepEqual(f.state().camera, start)
+    assert.deepEqual(state().selectedIds, ['shape:G1'], '组里的能选')
+    assert.deepEqual(state().camera, start)
     assert.equal(f.interaction.selectLayers(['shape:L']), true)
-    assert.deepEqual(f.state().selectedIds, ['shape:L'], '锁住且显示着的能选')
-    assert.equal(f.state().selectionLocked, true)
-    assert.deepEqual(f.state().camera, start)
+    assert.deepEqual(state().selectedIds, ['shape:L'], '锁住且显示着的能选')
+    assert.equal(state().selectionLocked, true)
+    assert.deepEqual(state().camera, start)
     assert.equal(f.interaction.selectLayers(['shape:H']), false)
-    assert.deepEqual(f.state().selectedIds, ['shape:L'], '隐藏的不选，原来的选择不变')
-    const { camera, viewport } = f.state()
+    assert.deepEqual(state().selectedIds, ['shape:L'], '隐藏的不选，原来的选择不变')
+    const { camera, viewport } = state()
     assert.equal(camera.z, 1.2, '最多放大到 120%')
     assert.notDeepEqual(camera, start)
     const left = (5000 + camera.x) * camera.z, top = (3000 + camera.y) * camera.z
@@ -322,6 +340,6 @@ test('按列表选中：框里组里、锁住显示着的都能选；看不见�
     assert.ok(left >= 48 - 1e-6 && top >= 72 - 1e-6)
     assert.ok(left + w <= viewport.w - 48 + 1e-6 && top + h <= viewport.h - 96 + 1e-6)
     f.interaction.select('all')
-    assert.deepEqual([...f.state().selectedIds].sort(), ['shape:F', 'shape:GRP'], '全选不算隐藏的和锁住的')
+    assert.deepEqual([...state().selectedIds].sort(), ['shape:F', 'shape:GRP'], '全选不算隐藏的和锁住的')
   } finally { f.close() }
 })

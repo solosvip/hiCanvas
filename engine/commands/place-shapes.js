@@ -52,6 +52,7 @@ function placeInSlides(store, records, container, roots, target, where) {
     const next = { parentId: container.id, x: cursor, y: padding, rotation: 0 }
     cursor += sizeOf(page) + gap
     if (page.parentId === next.parentId && page.x === next.x && page.y === next.y && page.rotation === 0) continue
+    if (page.isLocked) throw editError('slides.locked', [], { code: 'slides-layout-locked' })
     store.put([{ ...page, ...next }])
     if (moved.has(page.id)) changed.push(page.id)
   }
