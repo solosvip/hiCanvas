@@ -73,15 +73,21 @@ export function createSelectionTool(context) {
     const words = input.afterText && !input.ctrlKey && context.textEditing.canBegin(object) && pick.words(object, start)
     const picked = words ? { id: object, object, focusedGroupId: targets.scopeFor(object, object) } : found, hit = picked.id, before = words ? [] : state.selectedIds
     const inside = hit ? null : pick.selected(start, state), boxed = inBox(start, state, overlay)
-    const held = hit ? isWithin(hit, before) || before.length > 1 && boxed : boxed
-    const brushes = command && !words, chosen = Boolean(hit) && !held && !brushes
+    // What is locked is chosen by a click only (#981): to a drag it is empty canvas, as ever.
+    const solid = hit && targets.isSelectable(hit) ? hit : null
+    const held = solid ? isWithin(solid, before) || before.length > 1 && boxed : boxed
+    const brushes = command && !words, chosen = Boolean(solid) && !held && !brushes
     session.beginGesture()
-    const label = hit && targets.isSelectable(hit) && index.getRecord(picked.object).type === 'arrow' && pick.words(picked.object, start) ? picked.object : null
-    gesture = { picked, words, label, chosen, press: input, lastInput: input, kind: 'pointing', pointerId: input.pointerId, startScreen: input.point, start, before, scope: brushes ? state.focusedGroupId : picked.focusedGroupId, hit, inside, moves: brushes ? held && !hit && !inside : Boolean(hit) || held }
+    const label = solid && index.getRecord(picked.object).type === 'arrow' && pick.words(picked.object, start) ? picked.object : null
+    gesture = {
+      picked, words, label, chosen, press: input, lastInput: input, kind: 'pointing', pointerId: input.pointerId,
+      startScreen: input.point, start, before, scope: brushes || hit && !solid ? state.focusedGroupId : picked.focusedGroupId,
+      hit: solid, inside, moves: brushes ? held && !solid && !inside : Boolean(solid) || held,
+    }
     gesture.answerDue = session.state.get().queued > 0
     let selectedIds = before
     if (chosen) selectedIds = input.shiftKey ? [...before, hit] : [hit]
-    if (!held && !hit && !input.shiftKey && !brushes) selectedIds = []
+    if (!held && !solid && !before.includes(hit) && !input.shiftKey && !brushes) selectedIds = []
     change({ mode: 'pointing', focusedGroupId: held ? state.focusedGroupId : gesture.scope, selectedIds, hoveredId: input.pointerType === 'touch' ? null : before.includes(hit) ? picked.object : hit, lastError: null })
     prepare(selectedIds)
     gesture.restoreDuplicate = context.duplicates.checkpoint()

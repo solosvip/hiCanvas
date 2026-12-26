@@ -56,7 +56,7 @@ test('开关打开：选中锁住的拖不走、删不掉、方向键推不动�
     await drag(f, [180, 155], [260, 200])
     assert.deepEqual([record(f, 'a').x, record(f, 'a').y], [100, 100], '拖不动')
     assert.equal(f.commits.length, 0, '没有提交')
-    assert.deepEqual(chosen(f), ['shape:a'], '松手后照旧选着')
+    await press(f, 180, 155)
     for (const k of ['Backspace', 'Delete', 'ArrowRight', 'ArrowDown']) key(f, k)
     assert.deepEqual([record(f, 'a')?.x, record(f, 'a')?.y], [100, 100], '删不掉也推不动')
     assert.ok(record(f, 'a'), '还在')
@@ -65,6 +65,17 @@ test('开关打开：选中锁住的拖不走、删不掉、方向键推不动�
       { delete: false, 'nudge-right': false, 'rotate-clockwise': false, 'rotate-quarter': false, enlarge: false })
     await press(f, 1200, 700)
     assert.deepEqual(chosen(f), [], '点空处放掉')
+  } finally { f.close() }
+})
+
+test('开关打开：从锁住的实心东西上按住拖照旧是框选，点一下才选中它', async () => {
+  const f = await fixture({ selectLocked: true, commands: [geo('a', 100, 100, { fill: 'solid' }), geo('b', 400, 100), lock('a')] })
+  try {
+    await drag(f, [130, 130], [600, 230])
+    assert.deepEqual(chosen(f), ['shape:b'], '框到没锁的 b')
+    assert.deepEqual([record(f, 'a').x, record(f, 'a').y], [100, 100])
+    await press(f, 130, 130)
+    assert.deepEqual(chosen(f), ['shape:a'])
   } finally { f.close() }
 })
 
