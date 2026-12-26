@@ -185,3 +185,107 @@ test('隐藏与显示：隐藏记 opacity 0 和原值，显示还回原值并清
     assert.deepEqual(f.current(), before)
   } finally { f.close() }
 })
+
+test('换位置：上下挪和放进画框、编组都不动画板上的位置，一步撤销', async () => {
+  const f = await creationFixture({ commands: [
+    frame('F', 100, 100, 400, 300),
+    geo('A', 150, 150), geo('B', 300, 150), geo('C', 500, 150),
+  ] })
+  try {
+    assert.deepEqual(ids(f.interaction.getLayers()), ['shape:C', 'shape:B', 'shape:A', 'shape:F'])
+    const before = structuredClone(f.current())
+    const aBox = getShapePageBounds(before, 'shape:A')
+    await f.interaction.placeShapes(['shape:A'], 'shape:C', 'above')
+    assert.deepEqual(ids(f.interaction.getLayers()), ['shape:A', 'shape:C', 'shape:B', 'shape:F'])
+    assert.equal(f.current().store['shape:A'].parentId, 'page:page')
+    assert.equal(f.current().store['shape:A'].x, 150)
+    assert.equal(f.current().store['shape:A'].y, 150)
+    await f.session.undo()
+    assert.deepEqual(f.current(), before)
+    await f.interaction.placeShapes(['shape:A'], 'shape:F', 'into')
+    assert.equal(f.current().store['shape:A'].parentId, 'shape:F')
+    assert.deepEqual(getShapePageBounds(f.current(), 'shape:A'), aBox, '放进画框后画板上的位置不变')
+    assert.deepEqual(ids(f.interaction.getLayers()), ['shape:C', 'shape:B', 'shape:F', 'shape:A'])
+    assert.equal(row(f, 'shape:F').kids, 1)
+    await f.interaction.placeShapes(['shape:A'], 'shape:B', 'below')
+    assert.equal(f.current().store['shape:A'].parentId, 'page:page')
+    assert.deepEqual(getShapePageBounds(f.current(), 'shape:A'), aBox, '移出画框后画板上的位置不变')
+    assert.deepEqual(ids(f.interaction.getLayers()), ['shape:C', 'shape:B', 'shape:A', 'shape:F'])
+    await f.interaction.placeShapes(['shape:B'], 'shape:C', 'above')
+    assert.deepEqual(ids(f.interaction.getLayers()), ['shape:B', 'shape:C', 'shape:A', 'shape:F'])
+  } finally { f.close() }
+})
+
+test('换位置：可以放进编组，画板上的位置不变', async () => {
+  const f = await creationFixture({ commands: [
+    geo('G1', 400, 100), geo('G2', 550, 100),
+    { type: 'group_shapes', ids: ['shape:G1', 'shape:G2'], groupId: 'shape:GRP' },
+    geo('A', 150, 100),
+  ] })
+  try {
+    const before = getShapePageBounds(f.current(), 'shape:A')
+    await f.interaction.placeShapes(['shape:A'], 'shape:GRP', 'into')
+    assert.equal(f.current().store['shape:A'].parentId, 'shape:GRP')
+    assert.deepEqual(getShapePageBounds(f.current(), 'shape:A'), before)
+    assert.equal(row(f, 'shape:A').depth, 1)
+    assert.equal(row(f, 'shape:GRP').kids, 3)
+  } finally { f.close() }
+})
+
+test('换位置：锁住的、放进锁住的画框、自己套自己都拒绝，报错字和 reparent_shapes 一样', () => {
+  const seeded = executeCanvasCommands(createCanvasSnapshot(), [
+    frame('F', 100, 100, 300, 200), geo('D', 120, 120, { parentId: 'shape:F' }),
+    frame('L', 500, 100, 300, 200), geo('C', 20, 20, { parentId: 'shape:L' }),
+    geo('A', 50, 50), geo('B', 250, 50),
+    { type: 'toggle_lock', ids: ['shape:L'] }, { type: 'toggle_lock', ids: ['shape:A'] },
+  ]).snapshot
+  const fail = commands => failure(() => executeCanvasCommands(seeded, commands))
+  const same = (a, b) => {
+    assert.equal(a.message, b.message)
+    assert.equal(describeEdit(a, 'en'), describeEdit(b, 'en'))
+    assert.equal(describeEdit(a, 'zh-cn'), a.message)
+  }
+  same(
+    fail([{ type: 'place_shapes', ids: ['shape:A'], targetId: 'shape:B', where: 'above' }]),
+    fail([{ type: 'reparent_shapes', ids: ['shape:A'], parentId: 'page:page' }]),
+  )
+  same(
+    fail([{ type: 'place_shapes', ids: ['shape:B'], targetId: 'shape:L', where: 'into' }]),
+    fail([{ type: 'reparent_shapes', ids: ['shape:B'], parentId: 'shape:L' }]),
+  )
+  same(
+    fail([{ type: 'place_shapes', ids: ['shape:F'], targetId: 'shape:D', where: 'into' }]),
+    fail([{ type: 'reparent_shapes', ids: ['shape:F'], parentId: 'shape:D' }]),
+  )
+  same(
+    fail([{ type: 'place_shapes', ids: ['shape:F'], targetId: 'shape:F', where: 'into' }]),
+    fail([{ type: 'reparent_shapes', ids: ['shape:F'], parentId: 'shape:F' }]),
+  )
+  const where = fail([{ type: 'place_shapes', ids: ['shape:B'], targetId: 'shape:C', where: 'beside' }])
+  assert.equal(where.message, '换位置的方向必须是 above、below 或 into。')
+  assert.equal(describeEdit(where, 'en'), 'Where to move must be above, below or into.')
+  const name = fail([{ type: 'rename_shape', id: 'shape:B', name: 3 }])
+  assert.equal(name.message, '名字需要是文字。')
+  assert.equal(describeEdit(name, 'en'), 'A name must be text.')
+  const hidden = fail([{ type: 'set_shapes_hidden', ids: ['shape:B'], hidden: 'yes' }])
+  assert.equal(hidden.message, '隐藏或显示需要布尔值。')
+  assert.equal(describeEdit(hidden, 'en'), 'Hiding or showing needs true or false.')
+})
+
+test('换位置：幻灯片里挪页改左右位置、页序跟着变，一步撤销', async () => {
+  const deck = { type: 'create_shape', id: 'shape:deck', shapeType: 'frame', x: 50, y: 100, props: { w: 1048, h: 600 }, meta: { cowartAiSlides: true } }
+  const page = (id, x, w) => ({ type: 'create_shape', id: `shape:${id}`, shapeType: 'image', parentId: 'shape:deck', x, y: 12, props: { w, h: 140 } })
+  const f = await creationFixture({ commands: [deck, page('p1', 40, 240), page('p2', 400, 360), page('p3', 850, 180)] })
+  try {
+    const before = structuredClone(f.current())
+    assert.deepEqual(ids(f.interaction.getLayers()), ['shape:deck', 'shape:p1', 'shape:p2', 'shape:p3'])
+    await f.interaction.placeShapes(['shape:p3'], 'shape:p1', 'above')
+    assert.deepEqual(ids(f.interaction.getLayers()), ['shape:deck', 'shape:p3', 'shape:p1', 'shape:p2'])
+    const now = f.current().store
+    assert.deepEqual([now['shape:p3'].x, now['shape:p1'].x, now['shape:p2'].x], [12, 224, 496])
+    await f.interaction.placeShapes(['shape:p1'], 'shape:p2', 'below')
+    assert.deepEqual(ids(f.interaction.getLayers()), ['shape:deck', 'shape:p3', 'shape:p2', 'shape:p1'])
+    await f.session.undo(); await f.session.undo()
+    assert.deepEqual(f.current(), before)
+  } finally { f.close() }
+})

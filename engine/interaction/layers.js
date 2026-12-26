@@ -124,5 +124,6 @@ export function layerApi(context, assertActive) {
     getLayers() { assertActive(); return context.layers.get() },
     renameShape(id, name) { assertActive(); return context.layers.renameShape(id, name) },
     setHidden(ids, hidden) { assertActive(); return context.layers.setHidden(ids, hidden) },
+    placeShapes(ids, targetId, where) { assertActive(); return context.layers.placeShapes(ids, targetId, where) },
   }
 }

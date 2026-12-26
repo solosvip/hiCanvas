@@ -318,6 +318,7 @@ export const engineText = Object.freeze({
   layer: Object.freeze({
     name: '名字需要是文字。',
     hidden: '隐藏或显示需要布尔值。',
+    where: '换位置的方向必须是 above、below 或 into。',
   }),
   // A batch of board operations (execute.js, commands/).
   command: Object.freeze({

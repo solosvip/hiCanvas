@@ -15,6 +15,7 @@ import { groupShapes } from './group-shapes.js'
 import { ungroupShapes } from './ungroup-shapes.js'
 import { fitFrames } from './fit-frames.js'
 import { reparentShapes } from './reparent-shapes.js'
+import { placeShapes } from './place-shapes.js'
 import { renameShape } from './rename-shape.js'
 import { setShapesHidden } from './hide-shapes.js'
 import { rotateShapes } from './rotate-shapes.js'
@@ -54,6 +55,7 @@ export const commandHandlers = Object.freeze({
   ungroup_shapes: ungroupShapes,
   fit_frame_to_content: fitFrames,
   reparent_shapes: reparentShapes,
+  place_shapes: placeShapes,
   rename_shape: renameShape,
   set_shapes_hidden: setShapesHidden,
   rotate_shapes: rotateShapes,
