@@ -32,15 +32,17 @@ export function releaseVerdict({ dirty, stamp, code, checks, rounds, local = tru
 // GitHub's check runs of a commit, in the shape cloudVerdict reads.
 export const asRollup = runs => runs.map(run => ({ name: run.name, status: run.status.toUpperCase(), conclusion: run.conclusion?.toUpperCase() ?? null }))
 
-// Every check run of a commit, page after page: a round is 45 of them, and a page holds 100 (#937).
+// GitHub lists a commit's check runs a page at a time, at most 100 a page. everyCheck walks the
+// pages so a check past the first hundred is seen too: one failing after them is still failing,
+// not a pass. The cap only keeps a page that never ends from walking forever.
 export function everyCheck(ask, commit) {
-  const all = []
-  for (let page = 1; ; page++) {
-    const { total_count: total, check_runs: some } = ask(`commits/${commit}/check-runs?per_page=100&page=${page}`)
-    all.push(...some)
-    if (all.length >= total) return all
-    if (!some.length) throw new Error(`GitHub 说有 ${total} 条检查结果，只给了 ${all.length} 条`)
+  const runs = [], per = 100
+  for (let page = 1; page <= 20; page++) {
+    const batch = ask(`commits/${commit}/check-runs?per_page=${per}&page=${page}`).check_runs ?? []
+    runs.push(...batch)
+    if (batch.length < per) return runs
   }
+  throw new Error(`这个提交的云端检查翻了 20 页还没取完：问 GitHub 要说法，别放行`)
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
