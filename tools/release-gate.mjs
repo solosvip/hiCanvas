@@ -29,19 +29,28 @@ export function releaseVerdict({ dirty, stamp, code, checks, rounds, local = tru
   return '当前提交在 GitHub 上还没有整轮全跑、全过的一次：先运行 gh workflow run checks.yml --ref main -f mode=full，等它全绿。'
 }
 
+// Fetch all check runs for a commit, paginating until every one is retrieved.
+// ask(path) returns the parsed JSON. Throws if GitHub's reported total exceeds what was actually received.
+export function everyCheck(ask, commit) {
+  const runs = []
+  let page = 1
+  let total = null
+  while (true) {
+    const data = ask(`commits/${commit}/check-runs?per_page=100&page=${page}`)
+    const batch = data.check_runs || []
+    if (total === null) total = data.total_count
+    runs.push(...batch)
+    if (batch.length === 0 || runs.length >= (total ?? Infinity)) break
+    page++
+  }
+  if (total !== null && runs.length < total) {
+    throw new Error(`GitHub 说有 ${total} 条检查结果，只给了 ${runs.length} 条`)
+  }
+  return runs
+}
+
 // GitHub's check runs of a commit, in the shape cloudVerdict reads.
 export const asRollup = runs => runs.map(run => ({ name: run.name, status: run.status.toUpperCase(), conclusion: run.conclusion?.toUpperCase() ?? null }))
-
-// Every check run of a commit, page after page: a round is 45 of them, and a page holds 100 (#937).
-export function everyCheck(ask, commit) {
-  const all = []
-  for (let page = 1; ; page++) {
-    const { total_count: total, check_runs: some } = ask(`commits/${commit}/check-runs?per_page=100&page=${page}`)
-    all.push(...some)
-    if (all.length >= total) return all
-    if (!some.length) throw new Error(`GitHub 说有 ${total} 条检查结果，只给了 ${all.length} 条`)
-  }
-}
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = process.cwd(), git = args => execFileSync('git', args, { cwd: root, encoding: 'utf8' })
