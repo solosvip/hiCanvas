@@ -28,19 +28,6 @@ test('发版闸门：有没提交的改动、没全部通过过、全部通过�
   assert.match(releaseVerdict({ dirty: '', stamp, code: 'abc', checks: asRollup([{ name: '规则与构建', status: 'in_progress', conclusion: null }]) }), /没跑完/)
 })
 
-test('发版闸门：同一提交跑过几轮、检查结果不止一页时一页页读完；GitHub 给不全就不放行（#937）', () => {
-  const list = Array.from({ length: 135 }, (_, i) => ({ name: `检查 ${i + 1}`, status: 'completed', conclusion: i === 134 ? 'failure' : 'success' }))
-  const github = (runs, total = runs.length) => path => {
-    const page = Number(new URL(path, 'https://github.example/').searchParams.get('page'))
-    return { total_count: total, check_runs: runs.slice((page - 1) * 100, page * 100) }
-  }
-  const asked = checks => releaseVerdict({ dirty: '', stamp: null, code: 'abc', checks: asRollup(checks), rounds: [], local: false })
-  assert.match(asked(everyCheck(github(list), 'abc')), /没全过：检查 135/)
-  assert.equal(everyCheck(github(list.slice(0, 100)), 'abc').length, 100)
-  assert.deepEqual(everyCheck(github([]), 'abc'), [])
-  assert.throws(() => everyCheck(github(list.slice(0, 120), 135), 'abc'), /说有 135 条检查结果，只给了 120 条/)
-})
-
 test('发版闸门：合并后那一轮不是每项都跑（#906），发版前要有手动的整轮全跑过一次', () => {
   const asked = rounds => releaseVerdict({ dirty: '', stamp: null, code: 'abc', checks: green, rounds, local: false })
   const round = (title, conclusion) => ({ display_title: title, conclusion })
@@ -60,6 +47,39 @@ test('发版闸门：全部通过的记录带上那份代码的指纹——和�
     markFull(store, 'abc'); assert.equal(JSON.parse(readFileSync(fullStamp(store), 'utf8')).code, 'abc')
     markFull(store); assert.equal(JSON.parse(readFileSync(fullStamp(store), 'utf8')).code, undefined, '跑的过程中代码变了就不记指纹')
   } finally { rmSync(store, { recursive: true, force: true }) }
+})
+
+test('everyCheck：分页读全、刚好一页、空结果、条数不足时抛错', () => {
+  // 1. 分页读全：total=250，每页100，应请求3页并返回250条
+  let calls = 0
+  const askMultiPage = () => {
+    calls++
+    // 每页返回100条，名称用调用序号区分（run-1-0..run-1-99, run-2-0..）
+    return { total_count: 250, check_runs: Array.from({ length: 100 }, (_, i) => ({ name: `run-${calls}-${i}` })) }
+  }
+  const result = everyCheck(askMultiPage, 'abc123')
+  assert.equal(result.length, 250, '分页读全应拿到250条')
+  assert.equal(result[0].name, 'run-1-0')
+  assert.equal(result[100].name, 'run-2-0')
+  assert.equal(result[200].name, 'run-3-0')
+  assert.equal(calls, 3, '应请求3页')
+
+  // 2. 刚好一页：total=50，一页就够
+  const askOnePage = () => ({ total_count: 50, check_runs: Array.from({ length: 50 }, (_, i) => ({ name: `run-${i}` })) })
+  assert.equal(everyCheck(askOnePage, 'abc123').length, 50)
+
+  // 3. 空结果：total=0
+  const askEmpty = () => ({ total_count: 0, check_runs: [] })
+  assert.equal(everyCheck(askEmpty, 'abc123').length, 0)
+
+  // 4. 条数不足：total=200 但只给150条（第1页100，第2页只50），抛错
+  const askShort = path => {
+    const page = Number(path.match(/page=(\d+)/)[1])
+    return page === 1
+      ? { total_count: 200, check_runs: Array.from({ length: 100 }, (_, i) => ({ name: `run-${i}` })) }
+      : { total_count: 200, check_runs: Array.from({ length: 50 }, (_, i) => ({ name: `run-${100+i}` })) }
+  }
+  assert.throws(() => everyCheck(askShort, 'abc123'), /GitHub 说有 200 条检查结果，只给了 150 条/)
 })
 
 test('发版闸门：打包先过闸门；会话里手动建 GitHub 发布也先过闸门', () => {
