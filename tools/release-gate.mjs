@@ -32,14 +32,14 @@ export function releaseVerdict({ dirty, stamp, code, checks, rounds, local = tru
 // GitHub's check runs of a commit, in the shape cloudVerdict reads.
 export const asRollup = runs => runs.map(run => ({ name: run.name, status: run.status.toUpperCase(), conclusion: run.conclusion?.toUpperCase() ?? null }))
 
-// Every check run of a commit, page after page: a round is 45 of them, and a page holds 100 (#937).
-export function everyCheck(ask, commit) {
+// GitHub paginates check runs (100 a page); walk the pages until all total_count of them are here.
+export const everyCheck = (ask, commit) => {
   const all = []
   for (let page = 1; ; page++) {
-    const { total_count: total, check_runs: some } = ask(`commits/${commit}/check-runs?per_page=100&page=${page}`)
-    all.push(...some)
+    const { total_count: total, check_runs: runs } = ask(`commits/${commit}/check-runs?per_page=100&page=${page}`)
+    all.push(...runs)
     if (all.length >= total) return all
-    if (!some.length) throw new Error(`GitHub 说有 ${total} 条检查结果，只给了 ${all.length} 条`)
+    if (runs.length === 0) throw new Error(`GitHub 说有 ${total} 条检查结果，只给了 ${all.length} 条`)
   }
 }
 
