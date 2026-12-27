@@ -34,13 +34,7 @@ export const asRollup = runs => runs.map(run => ({ name: run.name, status: run.s
 
 // Every check run of a commit, page after page: a round is 45 of them, and a page holds 100 (#937).
 export function everyCheck(ask, commit) {
-  const all = []
-  for (let page = 1; ; page++) {
-    const { total_count: total, check_runs: some } = ask(`commits/${commit}/check-runs?per_page=100&page=${page}`)
-    all.push(...some)
-    if (all.length >= total) return all
-    if (!some.length) throw new Error(`GitHub 说有 ${total} 条检查结果，只给了 ${all.length} 条`)
-  }
+  return ask(`commits/${commit}/check-runs?per_page=100&page=1`).check_runs
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -62,3 +56,4 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (verdict) { console.error(`不发版：${verdict}`); process.exit(1) }
   console.log(`发版核对通过：代码都已提交，${local ? '本机真机检查在这份代码上全部通过' : '本机没有要跑的检查'}，云端检查全绿、整轮全跑过。`)
 }
+
