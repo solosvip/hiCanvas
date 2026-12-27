@@ -71,23 +71,21 @@ export function createSelectionTool(context) {
     const owner = input.altKey && !input.afterText && context.connections.pointOwner(input)
     const found = owner ? { id: owner, object: owner, focusedGroupId: state.focusedGroupId } : pick.at(start, state), { object } = found
     const words = input.afterText && !input.ctrlKey && context.textEditing.canBegin(object) && pick.words(object, start)
-    const picked = words ? { id: object, object, focusedGroupId: targets.scopeFor(object, object) } : found, hit = picked.id, before = words ? [] : state.selectedIds
+    // What a plain press lands on may be locked (#981). A press that lands only on locked
+    // shapes is one on nothing: dragging from it draws a marquee, and a click there does not
+    // re-choose what is already chosen.
+    const locked = Boolean(found.id) && !targets.isSelectable(found.id)
+    const picked = words ? { id: object, object, focusedGroupId: targets.scopeFor(object, object) } : found, hit = locked ? null : picked.id, before = words ? [] : state.selectedIds
     const inside = hit ? null : pick.selected(start, state), boxed = inBox(start, state, overlay)
-    // What is locked is chosen by a click only (#981): to a drag it is empty canvas, as ever.
-    const solid = hit && targets.isSelectable(hit) ? hit : null
-    const held = solid ? isWithin(solid, before) || before.length > 1 && boxed : boxed
-    const brushes = command && !words, chosen = Boolean(solid) && !held && !brushes
+    const held = hit ? isWithin(hit, before) || before.length > 1 && boxed : boxed
+    const brushes = command && !words, chosen = Boolean(hit) && !held && !brushes
     session.beginGesture()
-    const label = solid && index.getRecord(picked.object).type === 'arrow' && pick.words(picked.object, start) ? picked.object : null
-    gesture = {
-      picked, words, label, chosen, press: input, lastInput: input, kind: 'pointing', pointerId: input.pointerId,
-      startScreen: input.point, start, before, scope: brushes || hit && !solid ? state.focusedGroupId : picked.focusedGroupId,
-      hit: solid, inside, moves: brushes ? held && !solid && !inside : Boolean(solid) || held,
-    }
+    const label = hit && targets.isSelectable(hit) && index.getRecord(picked.object).type === 'arrow' && pick.words(picked.object, start) ? picked.object : null
+    gesture = { picked, words, label, chosen, press: input, lastInput: input, kind: 'pointing', pointerId: input.pointerId, startScreen: input.point, start, before, scope: brushes ? state.focusedGroupId : picked.focusedGroupId, hit, inside, locked, moves: brushes ? held && !hit && !inside : Boolean(hit) || held }
     gesture.answerDue = session.state.get().queued > 0
     let selectedIds = before
     if (chosen) selectedIds = input.shiftKey ? [...before, hit] : [hit]
-    if (!held && !solid && !before.includes(hit) && !input.shiftKey && !brushes) selectedIds = []
+    if (!held && !hit && !input.shiftKey && !brushes) selectedIds = []
     change({ mode: 'pointing', focusedGroupId: held ? state.focusedGroupId : gesture.scope, selectedIds, hoveredId: input.pointerType === 'touch' ? null : before.includes(hit) ? picked.object : hit, lastError: null })
     prepare(selectedIds)
     gesture.restoreDuplicate = context.duplicates.checkpoint()
@@ -171,9 +169,13 @@ export function createSelectionTool(context) {
     if (gesture.kind === 'pointing' && Math.hypot(input.point.x - gesture.startScreen.x, input.point.y - gesture.startScreen.y) <= threshold) {
       // Held still, what a drag would move is dragged: with Command what is selected, or
       // what is pressed if nothing is; an arrow's words move the arrow (legacy N23-N29).
-      // A press on nothing stays a press.
-      if (!input.longPress || !gesture.moves && !gesture.hit && !gesture.inside) return
-      if (!gesture.moves) take(gesture.hit)
+      // A press on nothing stays a press. One that lands only on locked shapes is one on
+      // nothing too (#981): it stays a press until the pointer moves past the threshold.
+      if (!input.longPress || !gesture.moves && !gesture.hit && !gesture.inside && !gesture.locked) return
+      // A press that lands only on locked shapes has no hit to take: it stays a press,
+      // and a drag from it draws a marquee (#981).
+      if (gesture.locked && !gesture.moves) gesture.locked = false
+      else if (!gesture.moves) take(gesture.hit)
       gesture.label = null
     }
     if (gesture.label && !holdsCommand(input, context)) {
