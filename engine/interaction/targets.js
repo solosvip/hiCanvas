@@ -31,13 +31,14 @@ export function createSelectionTargets(index, pageId, initial = []) {
   function isShownTarget(id) { return isShown(lineage(id)) }
   // An arrow can hold on to it: what it is in may be locked, only it itself may not.
   function isHoldable(id) { const chain = lineage(id); return isShown(chain) && !chain[0].isLocked }
-  // The boxes of what is drawn over a thing where it stands, locked or not, what is in it too (#963); `counts(id)`
-  // says which of them do.
+  // The boxes of what is drawn over a thing where it stands, locked or not, and of what stands in it;
+  // `counts` leaves out the keys it calls false (#963).
   function over(id, counts) {
     const own = lineage(id).reverse(), box = index.getBounds(id)
     return !box ? [] : index.query(box).filter(key => {
+      if (key === id || !counts(key)) return false
       const chain = lineage(key)
-      if (key === id || !isShown(chain) || !counts(key)) return false
+      if (!isShown(chain)) return false
       chain.reverse()
       const parts = own.findIndex((record, i) => record !== chain[i])
       return parts < 0 || parts < chain.length && order(chain[parts], own[parts]) > 0
