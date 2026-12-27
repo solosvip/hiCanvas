@@ -5,32 +5,40 @@
 // press with the select tool waits. Moves within the drag distance on the way do not
 // start the wait again; a pointer moved further, let go or cancelled ends it, and so
 // does whatever cancels the tool (another tool, the window losing focus).
+// Frame gaps longer than MAX_FRAME_GAP_MS mean the page was frozen; that gap is
+// excluded from the hold time so a laggy frame doesn't falsely trigger a drag.
 export const LONG_PRESS_MS = 500
-// The most a frame adds to the time held. A page that was stuck for longer hears only afterwards that the button was let go
-// meanwhile: the time it was stuck is not time held, or a click would be taken for a drag (#909).
-const FRAME_MS = 100
 const DRAG_DISTANCE = 4
+const MAX_FRAME_GAP_MS = 100
 
 export function createLongPress() {
   let press = null
+  let lastFrameTime = null
   return {
     observe(input, selecting) {
       if (input.type === 'pointer_down') {
-        const waits = selecting && input.target === 'canvas' && input.button === 0
-        press = waits ? { held: 0, last: input.time, point: input.point } : null
+        press = selecting && input.target === 'canvas' && input.button === 0
+          ? { time: input.time, point: input.point, heldMs: 0 }
+          : null
+        lastFrameTime = input.type === 'pointer_down' ? input.time : null
       } else if (!press) return
-      else if (input.type === 'pointer_up' || input.type === 'pointer_cancel') press = null
-      else if (input.type === 'pointer_move' && Math.hypot(input.point.x - press.point.x, input.point.y - press.point.y) > DRAG_DISTANCE) press = null
+      else if (input.type === 'pointer_up' || input.type === 'pointer_cancel') { press = null; lastFrameTime = null }
+      else if (input.type === 'pointer_move' && Math.hypot(input.point.x - press.point.x, input.point.y - press.point.y) > DRAG_DISTANCE) { press = null; lastFrameTime = null }
     },
-    cancel() { press = null },
+    cancel() { press = null; lastFrameTime = null },
     get waiting() { return press !== null },
-    // True once, when the press has been held long enough.
+    // True once, when the press has been held long enough (excluding frozen-frame gaps).
     due(time) {
       if (!press) return false
-      press.held += Math.min(time - press.last, FRAME_MS)
-      press.last = time
-      if (press.held < LONG_PRESS_MS) return false
+      if (lastFrameTime !== null) {
+        const gap = time - lastFrameTime
+        // Count normal frame gaps; skip frozen gaps (> MAX_FRAME_GAP_MS)
+        if (gap <= MAX_FRAME_GAP_MS) press.heldMs += gap
+      }
+      lastFrameTime = time
+      if (press.heldMs < LONG_PRESS_MS) return false
       press = null
+      lastFrameTime = null
       return true
     },
   }
